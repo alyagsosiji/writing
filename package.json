@@ -1,0 +1,12 @@
+{
+  "name": "marizon-library",
+  "version": "6.12.0",
+  "private": true,
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "start": "node dev-server.mjs",
+    "build": "node --check utils.js && node --check script.js && node --check firebase-messaging-sw.js",
+    "lint": "node --check utils.js && node --check script.js && node --check firebase-messaging-sw.js",
+    "test": "node --test utils.test.mjs"
+  }
+}

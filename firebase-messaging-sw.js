@@ -1,9 +1,10 @@
 /* firebase-messaging-sw.js - PWA 렌더링 최적화 및 백그라운드 푸시 통합 */
-const CACHE_NAME = 'writing-final-v6.11j';
+const CACHE_NAME = 'writing-final-v6.12a';
 const ASSETS_TO_CACHE = [
     './',
     'index.html',
     'style.css',
+    'utils.js',
     'script.js',
     'manifest.json',
     '글_하은.png',
@@ -12,7 +13,7 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE)).then(() => self.skipWaiting())
+        caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
     );
 });
 
@@ -27,14 +28,25 @@ self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET' || !url.protocol.startsWith('http')) return;
     if (event.request.destination === 'audio' || url.pathname.endsWith('.mp3') || url.pathname.endsWith('.wav')) return;
     if (url.hostname.includes('cdnjs.cloudflare.com') || url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
-        event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+        event.respondWith(
+            fetch(event.request).catch(() => caches.match(event.request).then((res) => res || new Response('', { status: 504 })))
+        );
         return;
     }
-    const isCoreFile = event.request.mode === 'navigate' || url.pathname.endsWith('index.html') || url.pathname.endsWith('script.js') || url.pathname.endsWith('style.css') || url.pathname === '/';
+    if (url.origin !== self.location.origin) return;
+
+    const isCoreFile =
+        event.request.mode === 'navigate' ||
+        url.pathname.endsWith('index.html') ||
+        url.pathname.endsWith('utils.js') ||
+        url.pathname.endsWith('script.js') ||
+        url.pathname.endsWith('style.css') ||
+        url.pathname === '/';
+
     if (isCoreFile) {
         event.respondWith(
             fetch(event.request).then((response) => {
-                if (response.status === 200) {
+                if (response && response.status === 200) {
                     const clone = response.clone();
                     caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
                 }
@@ -45,12 +57,12 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             caches.match(event.request).then((cachedResponse) => {
                 return cachedResponse || fetch(event.request).then((networkResponse) => {
-                    if (event.request.destination === 'image' && networkResponse.status === 200) {
+                    if (event.request.destination === 'image' && networkResponse && networkResponse.status === 200) {
                         const clone = networkResponse.clone();
                         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
                     }
                     return networkResponse;
-                });
+                }).catch(() => cachedResponse || new Response('', { status: 504 }));
             })
         );
     }

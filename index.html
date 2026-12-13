@@ -2,7 +2,7 @@
 <html lang="ko" translate="no">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="google" content="notranslate">
     <title>수평선 너머의 서재</title>
     
@@ -58,42 +58,42 @@
     </div>
 
     <div id="app">
-        <div class="mini-audio-player" id="mini-audio-trigger" title="음악 재생 / 소리 설정">
-            <div class="vinyl-disc">
+        <button type="button" class="mini-audio-player" id="mini-audio-trigger" title="음악 재생 / 소리 설정" aria-label="음악 재생 및 소리 설정 열기">
+            <div class="vinyl-disc" aria-hidden="true">
                 <div class="vinyl-groove"></div>
                 <div class="vinyl-center-hole"></div>
             </div>
-        </div>
+        </button>
 
-        <div class="mini-backup-manager" id="mini-backup-trigger" title="기록자 관리창 열기" onclick="window.openBackupModal()" style="display: none;">
-            <div class="backup-core-icon">
+        <button type="button" class="mini-backup-manager" id="mini-backup-trigger" title="기록자 관리창 열기" aria-label="기록자 관리창 열기" onclick="window.openBackupModal()" style="display: none;">
+            <div class="backup-core-icon" aria-hidden="true">
                 <div class="backup-spin-ring"></div>
                 <div class="backup-center-dot"></div>
             </div>
-        </div>
+        </button>
 
-        <div class="mini-library-btn" id="mini-library-trigger" title="서재 공지 및 안내" onclick="window.openLibraryModal()">
-            <div class="library-core-icon">📖</div>
-        </div>
+        <button type="button" class="mini-library-btn" id="mini-library-trigger" title="서재 공지 및 안내" aria-label="서재 공지 및 안내 열기" onclick="window.openLibraryModal()">
+            <div class="library-core-icon" aria-hidden="true">📖</div>
+        </button>
 
         <header>
             <h1 class="main-title">수평선 너머의 서재</h1>
             <p class="subtitle">노을지는 수평선 너머의 서재, 그 바다 속의 기록들</p>
             <div class="auth-box">
                 <div class="auth-flex">
-                    <button id="login-btn" onclick="window.openModal()">기록자 로그인</button>
+                    <button type="button" id="login-btn" onclick="window.openModal()">기록자 로그인</button>
                     <div id="admin-menu" style="display: none; gap: 10px;">
-                        <button id="init-btn" class="danger-btn" onclick="window.clearDatabase()">초기화</button>
-                        <button id="current-user-btn" style="cursor: default; pointer-events: none; border-color: #90e0ef; color: #90e0ef;"></button>
-                        <button id="logout-btn" onclick="window.logout()">나가기</button>
+                        <button type="button" id="init-btn" class="danger-btn" onclick="window.clearDatabase()">초기화</button>
+                        <button type="button" id="current-user-btn" disabled style="cursor: default; pointer-events: none; border-color: #90e0ef; color: #90e0ef;"></button>
+                        <button type="button" id="logout-btn" onclick="window.logout()">나가기</button>
                     </div>
                 </div>
             </div>
 
-            <div id="view-tab-container" class="view-tab-container" style="display: none;">
-                <button id="tab-posts" class="tab-btn active" onclick="window.switchView('posts')">🌊 기록된 바다</button>
-                <button id="tab-horizons" class="tab-btn" onclick="window.switchView('horizons')" style="display: none;">🌌 수평선 너머</button>
-                <button id="tab-letters" class="tab-btn" onclick="window.switchView('letters')">✉️ 띄워진 편지</button>
+            <div id="view-tab-container" class="view-tab-container" role="tablist" aria-label="서재 공간 전환" style="display: none;">
+                <button type="button" role="tab" aria-selected="true" id="tab-posts" class="tab-btn active" onclick="window.switchView('posts')">🌊 기록된 바다</button>
+                <button type="button" role="tab" aria-selected="false" id="tab-horizons" class="tab-btn" onclick="window.switchView('horizons')" style="display: none;">🌌 수평선 너머</button>
+                <button type="button" role="tab" aria-selected="false" id="tab-letters" class="tab-btn" onclick="window.switchView('letters')">✉️ 띄워진 편지</button>
             </div>
         </header>
 
@@ -106,13 +106,13 @@
                         <button type="button" id="clear-post-draft-btn" class="draft-clear-btn" onclick="window.clearDraftManual('post')" style="display:none;">초안 비우기</button>
                     </div>
                 </div>
-                <input type="text" id="post-title" placeholder="제목을 입력해주세요.">
-                <textarea id="post-content" rows="8" placeholder="수평선 너머의 이야기를 적어주세요!"></textarea>
+                <input type="text" id="post-title" aria-label="기록 제목" placeholder="제목을 입력해주세요.">
+                <textarea id="post-content" aria-label="기록 본문" rows="8" placeholder="수평선 너머의 이야기를 적어주세요!"></textarea>
                 <div class="editor-footer-row">
                     <div id="post-char-counter" class="char-counter">공백 포함 0자 · 공백 제외 0자</div>
                     <div class="write-buttons">
-                        <button id="cancel-edit-btn" class="cancel-btn" onclick="window.cancelEdit()" style="display:none;">수정 취소</button>
-                        <button id="submit-post-btn" onclick="window.savePost()">기록하기</button>
+                        <button type="button" id="cancel-edit-btn" class="cancel-btn" onclick="window.cancelEdit()" style="display:none;">수정 취소</button>
+                        <button type="button" id="submit-post-btn" onclick="window.savePost()">기록하기</button>
                     </div>
                 </div>
             </section>
@@ -122,10 +122,11 @@
                     <h3>바다에 편지 띄우기</h3>
                     <div class="draft-status-wrap">
                         <span id="letter-draft-status" class="draft-status-badge"></span>
+                        <button type="button" id="clear-letter-draft-btn" class="draft-clear-btn" onclick="window.clearDraftManual('letter')" style="display:none;">초안 비우기</button>
                     </div>
                 </div>
-                <input type="text" id="letter-title" placeholder="편지 제목을 입력해주세요. (최대 100자)">
-                <textarea id="letter-content" rows="5" placeholder="기록자 분들에게 띄워 보낼 편지의 내용을 입력해주세요."></textarea>
+                <input type="text" id="letter-title" aria-label="편지 제목" maxlength="100" placeholder="편지 제목을 입력해주세요. (최대 100자)">
+                <textarea id="letter-content" aria-label="편지 내용" maxlength="5000" rows="5" placeholder="기록자 분들에게 띄워 보낼 편지의 내용을 입력해주세요."></textarea>
                 
                 <div class="terms-container">
                     <div class="terms-box">
@@ -146,54 +147,55 @@
                 </div>
                 
                 <div class="editor-footer-row">
-                    <div id="letter-char-counter" class="char-counter">공백 포함 0 / 5,000자 · 공백 제외 0자</div>
+                    <div id="letter-char-counter" class="char-counter">제목 0/100자 · 본문 0 / 5,000자 (공백 제외 0자)</div>
                     <div class="write-buttons">
-                        <button id="submit-letter-btn" onclick="window.saveLetter()">편지 띄우기</button>
+                        <button type="button" id="submit-letter-btn" onclick="window.saveLetter()">편지 띄우기</button>
                     </div>
                 </div>
             </section>
 
             <section id="posts-section">
-                <h1 id="section-main-title" class="centered-title">기록된 바다</h1>
+                <h2 id="section-main-title" class="centered-title">기록된 바다</h2>
                 <div class="section-subtitle">아래 바다에 기록된 글들을 클릭하여 읽어주세요!</div>
                 
                 <div class="search-wrapper">
                     <div id="author-stats" class="author-stats" style="display: none;"></div>
                     
                     <div class="search-container">
-                        <input type="text" id="search-input" placeholder="기록의 제목이나 본문 구절을 검색해보세요!" oninput="window.handleSearch()">
+                        <input type="text" id="search-input" aria-label="기록 제목 및 본문 검색" placeholder="기록의 제목이나 본문 구절을 검색해보세요!" oninput="window.handleSearch()">
+                        <button type="button" id="search-clear-btn" class="search-clear-btn" aria-label="검색어 지우기" title="검색어 지우기" onclick="window.clearSearchInput()" style="display: none;">&times;</button>
                     </div>
                     
                     <div id="author-filter-container" class="author-filter-container" style="display: none;">
-                        <select id="author-filter" onchange="window.handleSearch()" style="display: none !important;">
+                        <select id="author-filter" aria-label="기록자 필터" onchange="window.handleSearch(true)" style="display: none !important;">
                             <option value="all">전체 기록자 보기</option>
                             <option value="아시">아시 님</option>
                             <option value="하은">하은 님</option>
                         </select>
                         <div class="custom-dropdown" id="author-filter-dropdown">
-                            <button type="button" class="custom-dropdown-trigger" onclick="window.toggleCustomDropdown('author-filter-dropdown', event)">
-                                <span class="custom-dropdown-arrow">
+                            <button type="button" class="custom-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="기록자 필터 선택" onclick="window.toggleCustomDropdown('author-filter-dropdown', event)">
+                                <span class="custom-dropdown-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </span>
                                 <span class="custom-dropdown-label" id="author-filter-label">전체 기록자 보기</span>
-                                <span class="custom-dropdown-arrow">
+                                <span class="custom-dropdown-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </span>
                             </button>
-                            <div class="custom-dropdown-menu">
-                                <div class="custom-dropdown-item selected" data-val="all" onclick="window.selectAuthorFilterOption('all', '전체 기록자 보기', event)">전체 기록자 보기</div>
-                                <div class="custom-dropdown-item" data-val="아시" onclick="window.selectAuthorFilterOption('아시', '아시 님', event)">아시 님</div>
-                                <div class="custom-dropdown-item" data-val="하은" onclick="window.selectAuthorFilterOption('하은', '하은 님', event)">하은 님</div>
+                            <div class="custom-dropdown-menu" role="listbox" aria-label="기록자 목록">
+                                <button type="button" role="option" aria-selected="true" class="custom-dropdown-item selected" data-val="all" onclick="window.selectAuthorFilterOption('all', '전체 기록자 보기', event)">전체 기록자 보기</button>
+                                <button type="button" role="option" aria-selected="false" class="custom-dropdown-item" data-val="아시" onclick="window.selectAuthorFilterOption('아시', '아시 님', event)">아시 님</button>
+                                <button type="button" role="option" aria-selected="false" class="custom-dropdown-item" data-val="하은" onclick="window.selectAuthorFilterOption('하은', '하은 님', event)">하은 님</button>
                             </div>
                         </div>
-                        <button type="button" id="bookmark-filter-btn" class="bookmark-filter-btn" onclick="window.toggleBookmarkFilter()">
+                        <button type="button" id="bookmark-filter-btn" class="bookmark-filter-btn" aria-pressed="false" onclick="window.toggleBookmarkFilter()">
                             🔖 책갈피 모아보기
                         </button>
                     </div>
                 </div>
 
                 <div id="posts-container" class="posts-grid"></div>
-                <div id="pagination-container" class="pagination"></div>
+                <nav id="pagination-container" class="pagination" aria-label="페이지 탐색"></nav>
             </section>
         </main>
 
@@ -206,14 +208,14 @@
             <div class="footer-business-contact">
                 Business &amp; Inquiries : <a href="mailto:inquiry.writing@gmail.com">inquiry.writing@gmail.com</a>
             </div>
-            <div class="footer-donation-btn" onclick="window.openDonationModal()">
+            <button type="button" class="footer-donation-btn" onclick="window.openDonationModal()">
                 ☕ 서재의 밤바다를 밝히는 작은 촛불 보태기
-            </div>
+            </button>
         </footer>
     </div>
 
     <!-- 서재 안내실 모달 -->
-    <div id="library-modal" class="modal" onclick="window.closeLibraryModal()">
+    <div id="library-modal" class="modal" role="dialog" aria-modal="true" aria-label="서재 안내실" onclick="window.closeLibraryModal()">
         <div class="modal-content backup-modal-content" onclick="event.stopPropagation()" style="max-width: 520px !important;">
             <div class="detail-popup-header">
                 <h3>📖 수평선 너머의 바다, 서재 안내실</h3>
@@ -239,7 +241,7 @@
                         <li><span class="bullet">•</span><span>파도 모양(🌊)의 버튼은 누를 시 사이트 최상단으로 이동합니다.</span></li>
                         <li><span class="bullet">•</span><span>책갈피(🔖) 기능으로 마음에 와닿는 기록을 보관하고 모아볼 수 있습니다.</span></li>
                         <li><span class="bullet">•</span><span>우측 하단 음악창에서 BGM과 파도 소리(ASMR) 동시 재생 및 개별 볼륨을 조절하실 수 있습니다.</span></li>
-                        <li><span class="bullet">•</span><span>음악창 위의 설정(⚙️) 버튼으로 배경 및 날씨 효과를 자동 또는 수동으로 적용하실 수 있습니다.</span></li>
+                        <li><span class="bullet">•</span><span>음악창 위의 설정(⚙️) 버튼 또는 상단 시간·날씨 위젯을 눌러 배경 및 날씨 효과를 자동 또는 수동으로 적용하실 수 있습니다.</span></li>
                         <li><span class="bullet">•</span><span>우측 상단의 날씨 위젯과 서재 배경은 현재 계신 곳의 날씨(위치 권한 거부 시 기본 부산 기준)를 실시간으로 반영합니다.</span></li>
                         <li><span class="bullet">•</span><span>글 목록 모드는 리스트, 갤러리, 스크롤(무한 스크롤)을 선택하여 보실 수 있습니다.</span></li>
                         <li><span class="bullet">•</span><span>사이트 이름 마리존(Marizon)의 유래는 라틴어 Mar(바다) + 영어 Horizon(수평선)의 합성어로 ‘수평선 너머의 바다’라는 의미입니다.</span></li>
@@ -259,26 +261,26 @@
             </div>
 
             <div class="modal-buttons" style="margin-top: 15px;">
-                <button onclick="window.closeLibraryModal()" class="cancel-btn" style="width: 100%; border-radius: 8px;">확인 완료</button>
+                <button type="button" onclick="window.closeLibraryModal()" class="cancel-btn" style="width: 100%; border-radius: 8px;">확인 완료</button>
             </div>
         </div>
     </div>
 
     <!-- 로그인 모달 -->
-    <div id="login-modal" class="modal" onclick="window.closeModal()">
+    <div id="login-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록자 인증" onclick="window.closeModal()">
         <div class="modal-content" onclick="event.stopPropagation()">
             <h3>기록자 인증</h3>
-            <input type="text" id="admin-id" placeholder="아이디 (아시 / 하은)">
-            <input type="password" id="admin-pw" placeholder="비밀번호" onkeydown="if(event.key==='Enter') window.login()">
+            <input type="text" id="admin-id" aria-label="기록자 아이디" autocomplete="username" placeholder="아이디 (아시 / 하은)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('admin-pw')?.focus(); }">
+            <input type="password" id="admin-pw" aria-label="비밀번호" autocomplete="current-password" placeholder="비밀번호" onkeydown="if(event.key==='Enter') window.login()">
             <div class="modal-buttons">
-                <button onclick="window.login()">로그인</button>
-                <button onclick="window.closeModal()" class="cancel-btn">취소</button>
+                <button type="button" onclick="window.login()">로그인</button>
+                <button type="button" onclick="window.closeModal()" class="cancel-btn">취소</button>
             </div>
         </div>
     </div>
 
     <!-- 기록자 관리창 (백업 & 서재 설정) -->
-    <div id="backup-modal" class="modal" onclick="window.closeBackupModal()">
+    <div id="backup-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록자 관리창" onclick="window.closeBackupModal()">
         <div class="modal-content backup-modal-content" onclick="event.stopPropagation()">
             <div class="detail-popup-header">
                 <h3>👑 기록자 관리창</h3>
@@ -321,21 +323,24 @@
         </div>
     </div>
 
-    <!-- 글 상세 독서 뷰어 모달 (글자 크기 조절 / 책갈피 / 이전·다음 글 이동 포함) -->
-    <div id="detail-modal" class="modal" onclick="window.closeDetailModal()">
+    <!-- 글 상세 독서 뷰어 모달 (글자 크기 조절 / 책갈피 / 읽기 진행률 / 이전·다음 글 이동 포함) -->
+    <div id="detail-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록 상세 읽기" onclick="window.closeDetailModal()">
         <div class="modal-content detail-modal-box" onclick="event.stopPropagation()">
             <div class="detail-popup-header">
                 <div class="detail-header-top">
                     <h3 id="detail-title">제목</h3>
-                    <button type="button" id="detail-bookmark-btn" class="detail-bookmark-btn" onclick="window.toggleCurrentDetailBookmark()" title="책갈피 등록 (클릭 시 등록)">🔖 책갈피 안 됨</button>
+                    <button type="button" id="detail-bookmark-btn" class="detail-bookmark-btn" aria-pressed="false" onclick="window.toggleCurrentDetailBookmark()" title="책갈피 등록 (클릭 시 등록)">🔖 책갈피 안 됨</button>
                 </div>
                 <div class="detail-meta-row">
                     <span id="detail-date" class="date">날짜</span>
-                    <div class="reader-font-controls">
-                        <button type="button" class="font-size-btn" data-size="sm" onclick="window.setReaderFontSize('sm')">가-</button>
-                        <button type="button" class="font-size-btn active" data-size="md" onclick="window.setReaderFontSize('md')">가</button>
-                        <button type="button" class="font-size-btn" data-size="lg" onclick="window.setReaderFontSize('lg')">가+</button>
+                    <div class="reader-font-controls" role="group" aria-label="글자 크기 조절">
+                        <button type="button" class="font-size-btn" data-size="sm" aria-label="작은 글씨" aria-pressed="false" onclick="window.setReaderFontSize('sm')">가-</button>
+                        <button type="button" class="font-size-btn active" data-size="md" aria-label="보통 글씨" aria-pressed="true" onclick="window.setReaderFontSize('md')">가</button>
+                        <button type="button" class="font-size-btn" data-size="lg" aria-label="큰 글씨" aria-pressed="false" onclick="window.setReaderFontSize('lg')">가+</button>
                     </div>
+                </div>
+                <div class="detail-progress-track" aria-hidden="true">
+                    <div id="detail-reading-progress" class="detail-progress-fill"></div>
                 </div>
             </div>
             <div class="detail-popup-body">
@@ -343,13 +348,13 @@
             </div>
             <div id="detail-nav-bar" class="detail-nav-bar"></div>
             <div class="modal-buttons" style="margin-top: 12px;">
-                <button onclick="window.closeDetailModal()">바다로 돌아가기</button>
+                <button type="button" onclick="window.closeDetailModal()">바다로 돌아가기</button>
             </div>
         </div>
     </div>
 
     <!-- 시스템 안내/확인 모달 -->
-    <div id="system-modal" class="modal">
+    <div id="system-modal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="system-title" aria-describedby="system-message">
         <div class="modal-content system-modal-box">
             <h3 id="system-title">안내</h3>
             <p id="system-message">시스템 메시지 공간</p>
@@ -358,18 +363,18 @@
     </div>
 
     <!-- PWA 업데이트 토스트 -->
-    <div id="update-toast" class="update-toast">
+    <div id="update-toast" class="update-toast" role="status" aria-live="polite">
         <p>수평선 너머, 새로운 바다가 준비되었습니다.<br>새로고침하여 적용할까요?</p>
         <div class="update-buttons">
-            <button id="update-reload-btn">새로고침</button>
-            <button id="update-dismiss-btn" class="cancel-btn">나중에</button>
+            <button type="button" id="update-reload-btn">새로고침</button>
+            <button type="button" id="update-dismiss-btn" class="cancel-btn">나중에</button>
         </div>
     </div>
         
     <!-- 후원 안내 모달 -->
-    <div id="donation-modal" class="donation-modal-overlay" style="display: none;" onclick="window.closeDonationModal()">
+    <div id="donation-modal" class="donation-modal-overlay" role="dialog" aria-modal="true" aria-label="따뜻한 마음 보내기" style="display: none;" onclick="window.closeDonationModal()">
         <div class="donation-modal-content" onclick="event.stopPropagation()">
-            <span class="close-donation" onclick="window.closeDonationModal()">&times;</span>
+            <button type="button" class="close-donation" aria-label="후원 안내 닫기" onclick="window.closeDonationModal()">&times;</button>
             <h3 class="donation-title">따뜻한 마음 보내기</h3>
             <p class="donation-desc">
                 기록자들의 새벽을 밝히는<br>
@@ -388,31 +393,32 @@
     </div>
 
     <!-- 2차 보안 PIN 키패드 모달 -->
-    <div id="pin-modal" class="pin-modal-overlay" style="display: none;">
+    <div id="pin-modal" class="pin-modal-overlay" role="dialog" aria-modal="true" aria-label="보안 코드 입력" style="display: none;">
         <div class="pin-modal-content" onclick="event.stopPropagation()">
             <h3 class="pin-title">보안 코드 입력</h3>
             <p class="pin-desc">서재의 기록자로 접근하기 위해<br>보안 코드를 입력해 주세요.</p>
             <div class="pin-display-box">
-                <span id="pin-display"></span>
+                <span id="pin-display" aria-live="polite"></span>
             </div>
             <div class="keypad">
-                <button class="key-btn" onclick="window.inputPin('1')">1</button>
-                <button class="key-btn" onclick="window.inputPin('2')">2</button>
-                <button class="key-btn" onclick="window.inputPin('3')">3</button>
-                <button class="key-btn" onclick="window.inputPin('4')">4</button>
-                <button class="key-btn" onclick="window.inputPin('5')">5</button>
-                <button class="key-btn" onclick="window.inputPin('6')">6</button>
-                <button class="key-btn" onclick="window.inputPin('7')">7</button>
-                <button class="key-btn" onclick="window.inputPin('8')">8</button>
-                <button class="key-btn" onclick="window.inputPin('9')">9</button>
-                <button class="key-btn btn-clear" onclick="window.clearPin()">C</button>
-                <button class="key-btn" onclick="window.inputPin('0')">0</button>
-                <button class="key-btn btn-submit" onclick="window.submitPin()">확인</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('1')">1</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('2')">2</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('3')">3</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('4')">4</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('5')">5</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('6')">6</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('7')">7</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('8')">8</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('9')">9</button>
+                <button type="button" class="key-btn btn-clear" aria-label="입력 지우기" onclick="window.clearPin()">C</button>
+                <button type="button" class="key-btn" onclick="window.inputPin('0')">0</button>
+                <button type="button" class="key-btn btn-submit" onclick="window.submitPin()">확인</button>
             </div>
             <button type="button" class="cancel-btn" style="width: 100%; margin-top: 12px; border-radius: 8px; padding: 10px 0;" onclick="window.closePinModal()">돌아가기</button>
         </div>
     </div>
 
+    <script src="utils.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
