@@ -1,5 +1,5 @@
 /* firebase-messaging-sw.js - PWA 렌더링 최적화 및 백그라운드 푸시 통합 */
-const CACHE_NAME = 'writing-final-v6.12a';
+const CACHE_NAME = 'writing-final-v6.12b';
 const ASSETS_TO_CACHE = [
     './',
     'index.html',
@@ -7,8 +7,9 @@ const ASSETS_TO_CACHE = [
     'utils.js',
     'script.js',
     'manifest.json',
-    '글_하은.png',
-    '멘헤라_하은.png'
+    'icons/favicon-32.png',
+    'icons/icon-192.png',
+    'icons/badge-96.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -44,14 +45,15 @@ self.addEventListener('fetch', (event) => {
         url.pathname === '/';
 
     if (isCoreFile) {
+        const cacheKey = event.request.mode === 'navigate' ? 'index.html' : event.request;
         event.respondWith(
             fetch(event.request).then((response) => {
                 if (response && response.status === 200) {
                     const clone = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                    caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone));
                 }
                 return response;
-            }).catch(() => caches.match(event.request).then((res) => res || caches.match('index.html')))
+            }).catch(() => caches.match(cacheKey).then((res) => res || caches.match('index.html')))
         );
     } else {
         event.respondWith(
@@ -72,28 +74,31 @@ importScripts('https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js');
 importScripts('https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js');
 
 const secureConfig = {
-    apiKey: atob("QUl6YVN5QzducVFxRUpjRnBfamR5NHdWRzMzV1lYSWo1eFdKdVYw"),
-    authDomain: atob("c3Rhci1ib2NrLmZpcmViYXNlYXBwLmNvbQ=="),
-    databaseURL: atob("aHR0cHM6Ly9zdGFyLWJvY2stZGVmYXVsdC1ydGRiLmZpcmViYXNlaW8uY29t"),
-    projectId: atob("c3Rhci1ib2Nr"),
-    storageBucket: atob("c3Rhci1ib2NrLmZpcmViYXNlc3RvcmFnZS5hcHA="),
-    messagingSenderId: atob("MzUxNTA3Nzg0NzE3"),
-    appId: atob("MTozNTE1MDc3ODQ3MTc6d2ViOmUyMmJiNTcxOGMwZWJmYmQzY2ExNDQ="),
-    measurementId: atob("Ry0zRU03OTQ3OUpU")
+    apiKey: "AIzaSyC7nqQqEJcFp_jdy4wVG33WYXIj5xWJuV0",
+    authDomain: "star-bock.firebaseapp.com",
+    databaseURL: "https://star-bock-default-rtdb.firebaseio.com",
+    projectId: "star-bock",
+    storageBucket: "star-bock.firebasestorage.app",
+    messagingSenderId: "351507784717",
+    appId: "1:351507784717:web:e22bb5718c0ebfbd3ca144",
+    measurementId: "G-3EM79479JT"
 };
 
 firebase.initializeApp(secureConfig);
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-    const notificationTitle = (payload.notification && payload.notification.title) || "수평선 너머의 서재";
+    const notif = payload.notification || {};
+    const data = payload.data || {};
+    const notificationTitle = notif.title || data.title || "수평선 너머의 서재";
     const notificationOptions = {
-        body: payload.notification && payload.notification.body,
-        icon: "글_하은.png",
-        badge: "멘헤라_하은.png",
-        vibrate: [200, 100, 200]
+        body: notif.body || data.body || "",
+        icon: "icons/icon-192.png",
+        badge: "icons/badge-96.png",
+        vibrate: [200, 100, 200],
+        tag: "library-push"
     };
-    self.registration.showNotification(notificationTitle, notificationOptions);
+    return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
 self.addEventListener('message', (event) => {

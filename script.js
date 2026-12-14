@@ -37,8 +37,8 @@ const NOTIFICATION_CONFIG = {
     postBody: "새로운 기록이 수평선 너머, 바다에 새겨졌습니다.",
     letterTitle: "수평선 너머의 서재",
     letterBody: "새로운 편지가 수평선 너머, 바다 위로 띄워졌습니다.",
-    icon: "글_하은.png",
-    badge: "멘헤라_하은.png",
+    icon: "icons/icon-192.png",
+    badge: "icons/badge-96.png",
     vibrate: [200, 100, 200]
 };
 
@@ -59,7 +59,9 @@ let isAsmrPlaying = false;
 let bgmVolume = MUtils.clampVolume ? MUtils.clampVolume(safeStorageGet('marizon_bgm_volume', '0.65'), 0.65) : 0.65;
 let asmrVolume = MUtils.clampVolume ? MUtils.clampVolume(safeStorageGet('marizon_asmr_volume', '0.55'), 0.55) : 0.55;
 audioEngine.volume = bgmVolume;
+audioEngine.muted = (bgmVolume === 0);
 asmrEngine.volume = asmrVolume;
+asmrEngine.muted = (asmrVolume === 0);
 
 window.manualTimeOverride = safeStorageGet('env_time_override', 'auto');
 window.manualWeatherOverride = safeStorageGet('env_weather_override', 'auto');
@@ -182,6 +184,12 @@ window.clearDraftManual = function(type) {
 // 🔒 모달 오픈 시 바깥 배경 스크롤 완전 잠금/복원 엔진 (모바일 터치 & PC 휠 스크롤 체이닝 원천 차단)
 let lockedScrollY = 0;
 let isBodyScrollLocked = false;
+let lastPointerDownTarget = null;
+window.handleModalBackdropClick = function(event, closeFn) {
+    if (event && event.target === event.currentTarget && lastPointerDownTarget === event.currentTarget && typeof closeFn === 'function') {
+        closeFn();
+    }
+};
 const ALL_MODAL_IDS = [
     'detail-modal',
     'library-modal',
@@ -262,6 +270,26 @@ function updateBgmProgressUI() {
     }
 }
 
+function syncMediaSession(isPlaying) {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+        if (typeof MediaMetadata !== 'undefined') {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: 'Ethereal Horizon',
+                artist: 'KUSE',
+                album: '수평선 너머의 서재',
+                artwork: [
+                    { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+                    { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }
+                ]
+            });
+        }
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+        navigator.mediaSession.setActionHandler('play', () => { if (!isTrackPlaying) togglePlayPause(); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (isTrackPlaying) togglePlayPause(); });
+    } catch {}
+}
+
 function openSoundModal() {
     let modal = document.getElementById('sound-modal');
     const trackTitle = MY_MUSIC_LIST[currentTrackIndex]?.title || 'Ethereal Horizon - KUSE.';
@@ -272,7 +300,10 @@ function openSoundModal() {
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
         modal.setAttribute('aria-label', '서재의 소리 설정');
-        modal.onclick = () => { modal.style.display = 'none'; syncModalScrollLock(); };
+        modal.onclick = (e) => window.handleModalBackdropClick(e, () => {
+            modal.style.display = 'none';
+            syncModalScrollLock();
+        });
         modal.innerHTML = `
             <div class="modal-content" onclick="event.stopPropagation()" style="max-width:360px;">
                 <h3 style="color:#fff; margin-bottom:18px; font-size:1.15rem;">🎵 서재의 소리 설정</h3>
@@ -327,6 +358,7 @@ window.seekBgm = function(val) {
 window.setBgmVolume = function(val) {
     bgmVolume = MUtils.clampVolume ? MUtils.clampVolume(val, 0.65) : parseFloat(val);
     audioEngine.volume = bgmVolume;
+    audioEngine.muted = (bgmVolume === 0);
     safeStorageSet('marizon_bgm_volume', bgmVolume);
     const lbl = document.getElementById('bgm-vol-label');
     if (lbl) lbl.innerText = Math.round(bgmVolume * 100) + '%';
@@ -335,6 +367,7 @@ window.setBgmVolume = function(val) {
 window.setAsmrVolume = function(val) {
     asmrVolume = MUtils.clampVolume ? MUtils.clampVolume(val, 0.55) : parseFloat(val);
     asmrEngine.volume = asmrVolume;
+    asmrEngine.muted = (asmrVolume === 0);
     safeStorageSet('marizon_asmr_volume', asmrVolume);
     const lbl = document.getElementById('asmr-vol-label');
     if (lbl) lbl.innerText = Math.round(asmrVolume * 100) + '%';
@@ -347,6 +380,7 @@ function toggleAsmr() {
         syncAudioTriggerVisual();
     } else {
         asmrEngine.volume = asmrVolume;
+        asmrEngine.muted = (asmrVolume === 0);
         asmrEngine.play().then(() => {
             isAsmrPlaying = true;
             syncAudioTriggerVisual();
@@ -365,8 +399,8 @@ function initMusicPlayerEngine() {
     audioEngine.src = encodeURI(MY_MUSIC_LIST[currentTrackIndex].src);
     if (playerTrigger) playerTrigger.addEventListener('click', openSoundModal);
 
-    audioEngine.addEventListener('play', () => { isTrackPlaying = true; syncAudioTriggerVisual(); updateBgmProgressUI(); });
-    audioEngine.addEventListener('pause', () => { isTrackPlaying = false; syncAudioTriggerVisual(); });
+    audioEngine.addEventListener('play', () => { isTrackPlaying = true; syncAudioTriggerVisual(); syncMediaSession(true); updateBgmProgressUI(); });
+    audioEngine.addEventListener('pause', () => { isTrackPlaying = false; syncAudioTriggerVisual(); syncMediaSession(false); });
     audioEngine.addEventListener('timeupdate', updateBgmProgressUI);
     audioEngine.addEventListener('loadedmetadata', updateBgmProgressUI);
     audioEngine.addEventListener('durationchange', updateBgmProgressUI);
@@ -394,6 +428,7 @@ function togglePlayPause() {
         syncAudioTriggerVisual();
     } else {
         audioEngine.volume = bgmVolume;
+        audioEngine.muted = (bgmVolume === 0);
         audioEngine.play().then(() => {
             isTrackPlaying = true;
             syncAudioTriggerVisual();
@@ -418,6 +453,7 @@ window.toggleBookmark = function(id, event) {
     saveBookmarksToStorage();
     renderUI();
     updateDetailBookmarkUI();
+    if (currentDetailKey) renderDetailNavBar();
 };
 
 window.toggleCurrentDetailBookmark = function() {
@@ -520,40 +556,112 @@ try {
     console.error("Firebase 초기화 에러:", error);
 }
 
-function requestNotificationPermission() {
-    if (!("Notification" in window) || !database) return;
+function updateEnvNotiUI() {
+    const statusEl = document.getElementById('env-noti-status');
+    const btnEl = document.getElementById('env-noti-btn');
+    if (!statusEl || !btnEl) return;
+    if (!("Notification" in window)) {
+        statusEl.innerText = '이 브라우저는 웹 푸시 알림을 지원하지 않습니다.';
+        btnEl.innerText = '미지원';
+        btnEl.disabled = true;
+        return;
+    }
+    const perm = Notification.permission;
+    if (perm === 'granted') {
+        statusEl.innerText = '새 기록 알림이 켜져 있습니다.';
+        btnEl.innerText = '토큰 갱신';
+        btnEl.disabled = false;
+    } else if (perm === 'denied') {
+        statusEl.innerText = '브라우저 설정에서 알림이 차단되어 있습니다.';
+        btnEl.innerText = '차단됨';
+        btnEl.disabled = false;
+    } else {
+        statusEl.innerText = '새 기록이 올라올 때 브라우저 알림을 받을 수 있습니다.';
+        btnEl.innerText = '알림 켜기';
+        btnEl.disabled = false;
+    }
+}
+
+function requestNotificationPermission(isUserInitiated = false) {
+    if (!("Notification" in window)) {
+        if (isUserInitiated) showSystemAlert('현재 브라우저에서는 웹 푸시 알림을 지원하지 않습니다.');
+        updateEnvNotiUI();
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        if (isUserInitiated) showSystemAlert('브라우저 설정에서 알림 권한이 차단되어 있습니다. 사이트 설정에서 알림을 허용해 주세요.');
+        updateEnvNotiUI();
+        return;
+    }
+    if (!database) {
+        if (isUserInitiated) showSystemAlert('서버에 연결되지 않아 알림을 등록할 수 없습니다.');
+        updateEnvNotiUI();
+        return;
+    }
     Notification.requestPermission().then((permission) => {
-        if (permission === 'granted' && firebase.messaging) {
-            const messaging = firebase.messaging();
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.ready.then((registration) => {
-                    messaging.getToken({ vapidKey: 'BP8mVTuhszB5HkdHqMC3Lo-flElm8Jj06TGct_qEdzhn30bmgxfYKlG8z0n2DE0BD6L_upJVfliSX9Ua0vCg5Pg', serviceWorkerRegistration: registration })
-                    .then((currentToken) => {
-                        if (currentToken) {
-                            const cleanToken = currentToken.replace(/[.#$\[\]]/g, '_');
-                            let tokenPath = 'fcmTokens/visitors/' + cleanToken;
-                            if (isAdmin && (loggedInUser === '아시' || loggedInUser === '하은')) {
-                                tokenPath = 'fcmTokens/admins/' + loggedInUser + '/' + cleanToken;
-                            }
-                            const cacheKey = `last_token_path_${loggedInUser || 'visitor'}`;
-                            if (localStorage.getItem(cacheKey) === tokenPath) return;
-                            database.ref(tokenPath).set(currentToken).then(() => localStorage.setItem(cacheKey, tokenPath));
-                        }
-                    }).catch(() => {});
-                });
+        updateEnvNotiUI();
+        if (permission !== 'granted') {
+            if (isUserInitiated) {
+                if (permission === 'denied') {
+                    showSystemAlert('알림 권한이 거부되었습니다. 브라우저 사이트 설정에서 알림을 허용할 수 있습니다.');
+                } else {
+                    showSystemAlert('알림 권한 요청이 취소되었습니다.');
+                }
             }
+            return;
         }
+        if (typeof firebase !== 'undefined' && firebase.messaging && 'serviceWorker' in navigator) {
+            const messaging = firebase.messaging();
+            navigator.serviceWorker.ready.then((registration) => {
+                return messaging.getToken({
+                    vapidKey: 'BP8mVTuhszB5HkdHqMC3Lo-flElm8Jj06TGct_qEdzhn30bmgxfYKlG8z0n2DE0BD6L_upJVfliSX9Ua0vCg5Pg',
+                    serviceWorkerRegistration: registration
+                }).then((currentToken) => {
+                    if (!currentToken) {
+                        if (isUserInitiated) showSystemAlert('새 기록 알림이 활성화되었습니다.');
+                        return;
+                    }
+                    const cleanToken = currentToken.replace(/[.#$\[\]]/g, '_');
+                    let tokenPath = 'fcmTokens/visitors/' + cleanToken;
+                    if (isAdmin && (loggedInUser === '아시' || loggedInUser === '하은')) {
+                        tokenPath = 'fcmTokens/admins/' + loggedInUser + '/' + cleanToken;
+                    }
+                    const cacheKey = `last_token_path_${loggedInUser || 'visitor'}`;
+                    if (safeStorageGet(cacheKey) === tokenPath) {
+                        if (isUserInitiated) showSystemAlert('새 글 알림 수신 상태가 정상 확인되었습니다.');
+                        return;
+                    }
+                    return database.ref(tokenPath).set(currentToken).then(() => {
+                        safeStorageSet(cacheKey, tokenPath);
+                        if (isUserInitiated) showSystemAlert('새 기록 푸시 알림이 활성화되었습니다.');
+                    }).catch(() => {
+                        if (isUserInitiated) showSystemAlert('브라우저 알림 권한은 허용되었으나 서버 토큰 등록에 실패했습니다.');
+                    });
+                });
+            }).catch(() => {
+                if (isUserInitiated) showSystemAlert('브라우저 알림은 허용되었으나 푸시 토큰 발급에 실패했습니다.');
+            });
+        } else if (isUserInitiated) {
+            showSystemAlert('새 기록 알림 권한이 허용되었습니다.');
+        }
+    }).catch(() => {
+        updateEnvNotiUI();
+        if (isUserInitiated) showSystemAlert('알림 권한 확인 중 오류가 발생했습니다.');
     });
 }
+
+window.enableVisitorNotifications = function() {
+    requestNotificationPermission(true);
+};
 
 function sendNotification(title, body) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const now = Date.now();
-    const lastNotiTime = localStorage.getItem('last_noti_time') || 0;
-    const lastNotiBody = localStorage.getItem('last_noti_body') || '';
+    const lastNotiTime = Number(safeStorageGet('last_noti_time', '0')) || 0;
+    const lastNotiBody = safeStorageGet('last_noti_body', '');
     if (now - lastNotiTime < 5000 && lastNotiBody === body) return;
-    localStorage.setItem('last_noti_time', now.toString());
-    localStorage.setItem('last_noti_body', body);
+    safeStorageSet('last_noti_time', now.toString());
+    safeStorageSet('last_noti_body', body);
     const options = { body, icon: NOTIFICATION_CONFIG.icon, badge: NOTIFICATION_CONFIG.badge, vibrate: NOTIFICATION_CONFIG.vibrate, tag: 'library-notification' };
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.ready.then(reg => reg.showNotification(title, options)).catch(() => new Notification(title, options));
@@ -663,74 +771,84 @@ function highlightSearchKeyword(text, keyword) {
     return MUtils.highlightSearchKeyword ? MUtils.highlightSearchKeyword(text, keyword) : escapeHtml(text);
 }
 
-let currentSystemCancelCallback = null;
-let currentSystemConfirmCallback = null;
-let isSystemAlertSingleButton = false;
+let systemModalQueue = [];
+let activeSystemModal = null;
 
-function showSystemAlert(message, callback) {
-    currentSystemCancelCallback = callback || null;
-    currentSystemConfirmCallback = callback || null;
-    isSystemAlertSingleButton = true;
+function openNextSystemModal() {
+    if (activeSystemModal) return;
     const modalElem = document.getElementById('system-modal');
-    if (document.getElementById('system-title')) document.getElementById('system-title').innerText = "안내";
-    if (document.getElementById('system-message')) document.getElementById('system-message').innerText = message;
+    if (systemModalQueue.length === 0) {
+        if (modalElem) modalElem.style.display = 'none';
+        syncModalScrollLock();
+        return;
+    }
+    const next = systemModalQueue.shift();
+    activeSystemModal = next;
+    if (document.getElementById('system-title')) document.getElementById('system-title').innerText = next.title;
+    if (document.getElementById('system-message')) document.getElementById('system-message').innerText = next.message;
     const btns = document.getElementById('system-buttons');
     if (btns) {
-        btns.innerHTML = "";
-        const okBtn = document.createElement('button');
-        okBtn.type = 'button';
-        okBtn.innerText = "확인";
-        okBtn.onclick = function() {
-            currentSystemCancelCallback = null;
-            currentSystemConfirmCallback = null;
-            isSystemAlertSingleButton = false;
-            if (modalElem) modalElem.style.display = 'none';
-            syncModalScrollLock();
-            if (callback) callback();
-        };
-        btns.appendChild(okBtn);
-        setTimeout(() => okBtn.focus(), 30);
+        btns.innerHTML = '';
+        if (next.type === 'alert') {
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.innerText = '확인';
+            okBtn.onclick = () => dismissActiveSystemModal(true);
+            btns.appendChild(okBtn);
+            setTimeout(() => okBtn.focus(), 30);
+        } else {
+            const confirmBtn = document.createElement('button');
+            confirmBtn.type = 'button';
+            confirmBtn.innerText = '확인';
+            confirmBtn.onclick = () => dismissActiveSystemModal(true);
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.innerText = '취소';
+            cancelBtn.className = 'cancel-btn';
+            cancelBtn.onclick = () => dismissActiveSystemModal(false);
+            btns.appendChild(confirmBtn);
+            btns.appendChild(cancelBtn);
+            setTimeout(() => cancelBtn.focus(), 30);
+        }
     }
-    if (modalElem) { modalElem.style.display = 'flex'; syncModalScrollLock(); }
+    if (modalElem) {
+        modalElem.style.display = 'flex';
+        syncModalScrollLock();
+    }
+}
+
+function dismissActiveSystemModal(isConfirm) {
+    const prev = activeSystemModal;
+    activeSystemModal = null;
+    const modalElem = document.getElementById('system-modal');
+    if (modalElem) modalElem.style.display = 'none';
+    openNextSystemModal();
+    if (prev) {
+        const cb = isConfirm ? prev.onConfirm : prev.onCancel;
+        if (typeof cb === 'function') cb();
+    }
+}
+
+function showSystemAlert(message, callback) {
+    systemModalQueue.push({
+        type: 'alert',
+        title: '안내',
+        message: String(message ?? ''),
+        onConfirm: callback || null,
+        onCancel: callback || null
+    });
+    openNextSystemModal();
 }
 
 function showSystemConfirm(message, onConfirm, onCancel) {
-    currentSystemCancelCallback = onCancel || null;
-    currentSystemConfirmCallback = null;
-    isSystemAlertSingleButton = false;
-    const modalElem = document.getElementById('system-modal');
-    if (document.getElementById('system-title')) document.getElementById('system-title').innerText = "확인";
-    if (document.getElementById('system-message')) document.getElementById('system-message').innerText = message;
-    const btns = document.getElementById('system-buttons');
-    if (btns) {
-        btns.innerHTML = "";
-        const confirmBtn = document.createElement('button');
-        confirmBtn.type = 'button';
-        confirmBtn.innerText = "확인";
-        confirmBtn.onclick = function() {
-            currentSystemCancelCallback = null;
-            currentSystemConfirmCallback = null;
-            isSystemAlertSingleButton = false;
-            if (modalElem) modalElem.style.display = 'none';
-            syncModalScrollLock();
-            if (onConfirm) onConfirm();
-        };
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.innerText = "취소";
-        cancelBtn.className = "cancel-btn";
-        cancelBtn.onclick = function() {
-            currentSystemCancelCallback = null;
-            currentSystemConfirmCallback = null;
-            isSystemAlertSingleButton = false;
-            if (modalElem) modalElem.style.display = 'none';
-            syncModalScrollLock();
-            if (onCancel) onCancel();
-        };
-        btns.appendChild(confirmBtn); btns.appendChild(cancelBtn);
-        setTimeout(() => cancelBtn.focus(), 30);
-    }
-    if (modalElem) { modalElem.style.display = 'flex'; syncModalScrollLock(); }
+    systemModalQueue.push({
+        type: 'confirm',
+        title: '확인',
+        message: String(message ?? ''),
+        onConfirm: onConfirm || null,
+        onCancel: onCancel || null
+    });
+    openNextSystemModal();
 }
 
 function openModal() {
@@ -761,7 +879,29 @@ window.closeDonationModal = function() { if (document.getElementById('donation-m
 // 🔐 2차 인증 및 로그인
 let currentPin = '';
 let pendingUser = null;
-const ENCRYPTED_PIN_HASH = 'MjYwNDE2';
+let isLoggingIn = false;
+const ENCRYPTED_PIN_HASH = 'c1e2aa2709615856c1c69c742610049ffd1cca68e8f2ffb79e6cee7594499121';
+const ADMIN_ACCOUNTS = [
+    { name: '아시', codes: [97, 108, 121, 97, 103, 115, 111, 115, 105, 106, 105, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109] },
+    { name: '하은', codes: [104, 97, 101, 117, 110, 99, 104, 97, 110, 48, 49, 49, 52, 64, 110, 97, 118, 101, 114, 46, 99, 111, 109] }
+];
+
+function decodeAdminEmail(codes) {
+    return String.fromCharCode(...codes);
+}
+
+function findAdminNameByEmail(email) {
+    if (!email) return '기록자';
+    const normalized = String(email).trim().toLowerCase();
+    const found = ADMIN_ACCOUNTS.find(acc => decodeAdminEmail(acc.codes) === normalized);
+    return found ? found.name : '기록자';
+}
+
+function resolveAdminLoginEmail(inputId) {
+    const trimmed = String(inputId || '').trim();
+    const found = ADMIN_ACCOUNTS.find(acc => acc.name === trimmed);
+    return found ? decodeAdminEmail(found.codes) : trimmed;
+}
 
 if (typeof firebase !== 'undefined' && firebase.auth) {
     firebase.auth().onAuthStateChanged((user) => {
@@ -778,10 +918,21 @@ if (typeof firebase !== 'undefined' && firebase.auth) {
                 }
             }
         } else {
+            pendingUser = null;
             isAdmin = false; loggedInUser = '';
             safeStorageRemove('isAdminLoggedIn'); safeStorageRemove('loggedInUser');
             safeSessionRemove('pinAuthenticated');
+            if (database) {
+                database.ref('horizons').off();
+                database.ref('letters').off();
+            }
+            rawHorizonsSnapshot = null; allHorizons = []; knownHorizonIds = new Set(); isInitialHorizonLoad = true;
+            rawLettersSnapshot = null; allLetters = []; knownLetterIds = new Set(); isInitialLetterLoad = true;
+            if (currentDetailView === 'horizons' || currentDetailView === 'letters') {
+                closeDetailModal();
+            }
             updateUI();
+            renderUI();
         }
     });
 }
@@ -789,13 +940,11 @@ if (typeof firebase !== 'undefined' && firebase.auth) {
 function finalizeLogin(user, silent) {
     safeSessionSet('pinAuthenticated', 'true');
     isAdmin = true;
-    if (user.email === 'alyagsosiji@gmail.com') loggedInUser = '아시';
-    else if (user.email === 'haeunchan0114@naver.com') loggedInUser = '하은';
-    else loggedInUser = '기록자';
+    loggedInUser = findAdminNameByEmail(user && user.email);
     safeStorageSet('isAdminLoggedIn', 'true');
     safeStorageSet('loggedInUser', loggedInUser);
     if (!silent) showSystemAlert(`환영합니다, 수평선 너머 바다의 기록자, ${loggedInUser}님.`);
-    requestNotificationPermission();
+    requestNotificationPermission(false);
     listenPosts(); listenHorizons(); listenLetters();
     updateUI();
 }
@@ -809,11 +958,25 @@ window.clearPin = function() {
     if (document.getElementById('pin-display')) document.getElementById('pin-display').innerText = '';
 };
 window.submitPin = function() {
-    if (btoa(currentPin) === ENCRYPTED_PIN_HASH) {
+    if (!currentPin) {
+        showSystemAlert('2차 인증 번호를 입력해주세요.');
+        return;
+    }
+    if (!pendingUser) {
         if (document.getElementById('pin-modal')) document.getElementById('pin-modal').style.display = 'none';
         syncModalScrollLock();
-        finalizeLogin(pendingUser, false);
+        return;
+    }
+    const hashed = MUtils.sha256Hex ? MUtils.sha256Hex('marizon-pin-v1:' + currentPin) : '';
+    if (hashed === ENCRYPTED_PIN_HASH) {
+        const verifiedUser = pendingUser;
+        pendingUser = null;
+        if (document.getElementById('pin-modal')) document.getElementById('pin-modal').style.display = 'none';
+        window.clearPin();
+        syncModalScrollLock();
+        finalizeLogin(verifiedUser, false);
     } else {
+        pendingUser = null;
         if (document.getElementById('pin-modal')) document.getElementById('pin-modal').style.display = 'none';
         syncModalScrollLock();
         showSystemAlert('올바른 접근이 아닙니다.');
@@ -823,6 +986,7 @@ window.submitPin = function() {
 };
 
 window.closePinModal = function() {
+    pendingUser = null;
     const pinModal = document.getElementById('pin-modal');
     if (pinModal) pinModal.style.display = 'none';
     window.clearPin();
@@ -831,17 +995,23 @@ window.closePinModal = function() {
 };
 
 window.login = function() {
+    if (isLoggingIn) return;
     const idElem = document.getElementById('admin-id');
     const pwElem = document.getElementById('admin-pw');
+    const submitBtn = document.getElementById('login-submit-btn');
     const inputId = idElem ? idElem.value.trim() : '';
     const inputPw = pwElem ? pwElem.value.trim() : '';
     if (!inputId || !inputPw) return showSystemAlert('서재의 열쇠를 모두 입력해주세요.');
-    let targetEmail = inputId;
-    if (inputId === '아시') targetEmail = 'alyagsosiji@gmail.com';
-    else if (inputId === '하은') targetEmail = 'haeunchan0114@naver.com';
+    const targetEmail = resolveAdminLoginEmail(inputId);
+    isLoggingIn = true;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = '인증 중...'; }
     firebase.auth().signInWithEmailAndPassword(targetEmail, inputPw)
         .then(() => { closeModal(); if (idElem) idElem.value = ''; if (pwElem) pwElem.value = ''; })
-        .catch(() => showSystemAlert('서재의 열쇠가 맞지 않습니다.'));
+        .catch(() => showSystemAlert('서재의 열쇠가 맞지 않습니다.'))
+        .finally(() => {
+            isLoggingIn = false;
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = '로그인'; }
+        });
 };
 
 window.logout = function() {
@@ -1066,7 +1236,7 @@ function listenPosts() {
 }
 
 function listenHorizons() {
-    if (!database) { isInitialHorizonLoad = false; return; }
+    if (!isAdmin || !database) { isInitialHorizonLoad = false; return; }
     database.ref('horizons').off();
     database.ref('horizons').on('value', (snapshot) => {
         rawHorizonsSnapshot = snapshot.val(); allHorizons = []; let currentIds = new Set();
@@ -1088,7 +1258,7 @@ function listenHorizons() {
 }
 
 function listenLetters() {
-    if (!database) { isInitialLetterLoad = false; return; }
+    if (!isAdmin || !database) { isInitialLetterLoad = false; return; }
     database.ref('letters').off();
     database.ref('letters').on('value', (snapshot) => {
         rawLettersSnapshot = snapshot.val(); allLetters = []; let currentIds = new Set();
@@ -1435,8 +1605,6 @@ function updateDetailScrollProgress() {
 function openDetailModal(key, overrideView) {
     const activeView = overrideView || currentView;
     if (!isAdmin && (activeView === 'letters' || activeView === 'horizons')) return;
-    const filteredList = overrideView ? (activeView === 'posts' ? allPosts : getFilteredArray(activeView)) : getFilteredArray();
-    const currentIndex = filteredList.findIndex(p => p.id === key);
     const sourceList = activeView === 'posts' ? allPosts : (activeView === 'horizons' ? allHorizons : allLetters);
     const item = sourceList.find(p => p.id === key);
     if (!item) return;
@@ -1476,43 +1644,17 @@ function openDetailModal(key, overrideView) {
         requestAnimationFrame(updateDetailScrollProgress);
     }
 
+    const shareBtn = document.getElementById('detail-share-btn');
+    if (shareBtn) {
+        shareBtn.style.display = activeView === 'posts' ? 'inline-flex' : 'none';
+        shareBtn.innerText = '🔗 링크';
+        shareBtn.classList.remove('copied');
+    }
     const bmBtn = document.getElementById('detail-bookmark-btn');
     if (bmBtn) bmBtn.style.display = activeView === 'letters' ? 'none' : 'inline-block';
     updateDetailBookmarkUI();
 
-    // 이전 기록 / 다음 기록 네비게이션 렌더링
-    const navBar = document.getElementById('detail-nav-bar');
-    if (navBar) {
-        const prevItem = currentIndex > 0 ? filteredList[currentIndex - 1] : null;
-        const nextItem = (currentIndex !== -1 && currentIndex < filteredList.length - 1) ? filteredList[currentIndex + 1] : null;
-        if (!prevItem && !nextItem) {
-            navBar.style.display = 'none';
-            navBar.innerHTML = '';
-        } else {
-            navBar.style.display = 'grid';
-            navBar.innerHTML = '';
-            if (prevItem) {
-                const prevBtn = document.createElement('button');
-                prevBtn.type = 'button';
-                prevBtn.className = 'detail-nav-btn prev';
-                prevBtn.innerText = `← 이전: ${prevItem.title || '제목 없음'}`;
-                prevBtn.onclick = () => openDetailModal(prevItem.id, overrideView);
-                navBar.appendChild(prevBtn);
-            } else {
-                navBar.appendChild(document.createElement('div'));
-            }
-            if (nextItem) {
-                const nextBtn = document.createElement('button');
-                nextBtn.type = 'button';
-                nextBtn.className = 'detail-nav-btn next';
-                nextBtn.innerText = `다음: ${nextItem.title || '제목 없음'} →`;
-                nextBtn.onclick = () => openDetailModal(nextItem.id, overrideView);
-                navBar.appendChild(nextBtn);
-            } else {
-                navBar.appendChild(document.createElement('div'));
-            }
-        }
-    }
+    renderDetailNavBar();
 
     if (document.getElementById('detail-modal')) {
         document.getElementById('detail-modal').style.display = 'flex';
@@ -1520,6 +1662,85 @@ function openDetailModal(key, overrideView) {
     }
 }
 window.openDetailModal = openDetailModal;
+
+function renderDetailNavBar() {
+    const navBar = document.getElementById('detail-nav-bar');
+    if (!navBar || !currentDetailKey) return;
+    const activeView = currentDetailView || currentView;
+    const overrideView = activeView !== currentView ? activeView : undefined;
+    const filteredList = overrideView ? (activeView === 'posts' ? allPosts : getFilteredArray(activeView)) : getFilteredArray();
+    const currentIndex = filteredList.findIndex(p => p.id === currentDetailKey);
+    const prevItem = currentIndex > 0 ? filteredList[currentIndex - 1] : null;
+    const nextItem = (currentIndex !== -1 && currentIndex < filteredList.length - 1) ? filteredList[currentIndex + 1] : null;
+    if (!prevItem && !nextItem) {
+        navBar.style.display = 'none';
+        navBar.innerHTML = '';
+        return;
+    }
+    navBar.style.display = 'grid';
+    navBar.innerHTML = '';
+    if (prevItem) {
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'detail-nav-btn prev';
+        prevBtn.innerText = `← 이전: ${prevItem.title || '제목 없음'}`;
+        prevBtn.onclick = () => openDetailModal(prevItem.id, overrideView);
+        navBar.appendChild(prevBtn);
+    } else {
+        navBar.appendChild(document.createElement('div'));
+    }
+    if (nextItem) {
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'detail-nav-btn next';
+        nextBtn.innerText = `다음: ${nextItem.title || '제목 없음'} →`;
+        nextBtn.onclick = () => openDetailModal(nextItem.id, overrideView);
+        navBar.appendChild(nextBtn);
+    } else {
+        navBar.appendChild(document.createElement('div'));
+    }
+}
+
+function fallbackCopyToClipboard(text, onSuccess) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
+    if (ok) {
+        if (onSuccess) onSuccess();
+    } else {
+        showSystemAlert('링크를 자동으로 복사하지 못했습니다. 주소창의 URL을 복사해 주세요.');
+    }
+}
+
+window.copyCurrentDetailLink = function() {
+    if (!currentDetailKey) return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}#post=${encodeURIComponent(currentDetailKey)}`;
+    const shareBtn = document.getElementById('detail-share-btn');
+    const markCopied = () => {
+        if (!shareBtn) return;
+        shareBtn.innerText = '✓ 복사됨';
+        shareBtn.classList.add('copied');
+        clearTimeout(shareBtn._copyTimer);
+        shareBtn._copyTimer = setTimeout(() => {
+            shareBtn.innerText = '🔗 링크';
+            shareBtn.classList.remove('copied');
+        }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(markCopied).catch(() => {
+            fallbackCopyToClipboard(shareUrl, markCopied);
+        });
+    } else {
+        fallbackCopyToClipboard(shareUrl, markCopied);
+    }
+};
 
 // 글/편지 저장, 수정, 소멸, 백업 엔진
 function savePost() {
@@ -1543,7 +1764,7 @@ function savePost() {
         database.ref(targetNode + '/' + editTargetKey).update({ title, content, editedDate: date }).then(() => {
             showSystemAlert('기록이 수정되었습니다.');
             cancelEdit();
-            setTimeout(() => window.executeCloudBackupEngine(true), 800);
+            window.executeCloudBackupEngine(true).catch(() => {});
         }).catch(err => {
             showSystemAlert('기록 수정 중 오류가 발생했습니다: ' + (err.message || err));
         }).finally(() => {
@@ -1561,7 +1782,7 @@ function savePost() {
             if (contentEl) contentEl.value = '';
             clearDraftCacheStorage('post'); currentPage = 1;
             showSystemAlert(currentView === 'horizons' ? '수평선 너머에 은밀히 새겨졌습니다.' : '성공적으로 새겨졌습니다.');
-            setTimeout(() => window.executeCloudBackupEngine(true), 800);
+            window.executeCloudBackupEngine(true).catch(() => {});
         }).catch(err => {
             showSystemAlert('기록 저장 중 오류가 발생했습니다: ' + (err.message || err));
         }).finally(() => {
@@ -1623,7 +1844,7 @@ function saveLetter() {
         showSystemAlert('편지가 바다 위로 안전하게 띄워졌습니다.');
         currentPage = 1;
         renderUI();
-        if (isAdmin) setTimeout(() => window.executeCloudBackupEngine(true), 800);
+        if (isAdmin) window.executeCloudBackupEngine(true).catch(() => {});
     }).catch(err => {
         showSystemAlert('편지를 띄우는 중 오류가 발생했습니다: ' + (err.message || err));
     }).finally(() => {
@@ -1675,7 +1896,7 @@ window.deletePost = function(key) {
         if (currentDetailKey === key) closeDetailModal();
         const targetNode = currentView === 'horizons' ? 'horizons' : 'posts';
         database.ref(targetNode + '/' + key).remove().then(() => {
-            renderUI(); setTimeout(() => window.executeCloudBackupEngine(true), 800);
+            renderUI(); window.executeCloudBackupEngine(true).catch(() => {});
         }).catch(err => {
             showSystemAlert('기록 삭제 중 오류가 발생했습니다: ' + (err.message || err));
         });
@@ -1687,7 +1908,7 @@ window.deleteLetter = function(key) {
     showSystemConfirm('이 편지를 바다에서 완전히 소멸시키겠습니까?', function() {
         if (currentDetailKey === key) closeDetailModal();
         database.ref('letters/' + key).remove().then(() => {
-            renderUI(); setTimeout(() => window.executeCloudBackupEngine(true), 800);
+            renderUI(); window.executeCloudBackupEngine(true).catch(() => {});
         }).catch(err => {
             showSystemAlert('편지 삭제 중 오류가 발생했습니다: ' + (err.message || err));
         });
@@ -1717,7 +1938,7 @@ window.deleteSelectedLetters = function() {
         database.ref().update(batchUpdates).then(() => {
             showSystemAlert('선택하신 편지 조각들이 완벽히 소멸되었습니다.');
             if (document.getElementById('letter-select-all')) document.getElementById('letter-select-all').checked = false;
-            setTimeout(() => window.executeCloudBackupEngine(true), 800);
+            window.executeCloudBackupEngine(true).catch(() => {});
         }).catch(err => {
             showSystemAlert('편지 일괄 삭제 중 오류가 발생했습니다: ' + (err.message || err));
         });
@@ -1727,32 +1948,22 @@ window.deleteSelectedLetters = function() {
 window.clearDatabase = function() {
     if (!isAdmin || !database) return;
     showSystemConfirm('🚨 모든 기록과 편지들이 사라집니다. 초기화할까요?', function() {
-        setTimeout(() => {
-            showSystemConfirm('정말 소멸시킬까요? (초기화 직전 안전 백업이 자동 생성됩니다)', function() {
-                const proceedClear = () => {
-                    Promise.all([
-                        database.ref('posts').remove(),
-                        database.ref('horizons').remove(),
-                        database.ref('letters').remove()
-                    ]).then(() => {
-                        cancelEdit();
-                        currentPage = 1;
-                        bookmarkedIds.clear();
-                        saveBookmarksToStorage();
-                        renderUI();
-                        showSystemAlert('모든 데이터가 초기화되었습니다. (초기화 직전 백업 생성 완료)');
-                    }).catch(err => {
-                        showSystemAlert('초기화 중 오류가 발생했습니다: ' + (err.message || err));
-                    });
-                };
-
-                if (typeof window.executeCloudBackupEngine === 'function') {
-                    window.executeCloudBackupEngine(true).then(proceedClear).catch(() => proceedClear());
-                } else {
-                    proceedClear();
-                }
-            });
-        }, 150);
+        showSystemConfirm('정말 소멸시킬까요? (초기화 직전 안전 백업이 자동 생성됩니다)', function() {
+            window.executeCloudBackupEngine(true)
+                .then(() => database.ref().update({ posts: null, horizons: null, letters: null }))
+                .then(() => {
+                    cancelEdit();
+                    closeDetailModal();
+                    currentPage = 1;
+                    bookmarkedIds.clear();
+                    saveBookmarksToStorage();
+                    renderUI();
+                    showSystemAlert('모든 데이터가 초기화되었습니다. (초기화 직전 백업 생성 완료)');
+                })
+                .catch(err => {
+                    showSystemAlert('사전 백업 또는 초기화에 실패하여 작업이 중단되었습니다: ' + (err.message || err));
+                });
+        });
     });
 };
 
@@ -1816,10 +2027,15 @@ function renderAdminSettings() {
                     <div style="color:#e2e8f0; font-weight:bold; margin-bottom:5px;">🌊 바다 휴식 모드 (수신 차단)</div>
                     <div style="color:#94a3b8; font-size:0.78rem; line-height:1.6;">활성화 시, 일반 방문객들의 편지 수신 작성이 제한되고 안내 문구가 표시됩니다.</div>
                 </div>
-                <button onclick="window.toggleRestMode()" class="rest-mode-toggle-btn ${isRestMode ? 'active' : 'inactive'}">
+                <button type="button" onclick="window.toggleRestMode()" class="rest-mode-toggle-btn ${isRestMode ? 'active' : 'inactive'}">
                     ${isRestMode ? '휴식 중 (해제하기)' : '휴식 모드 켜기'}
                 </button>
             </div>
+        </div>
+        <div class="admin-danger-zone">
+            <div class="admin-danger-title">⚠️ 위험 영역 (데이터 영구 초기화)</div>
+            <div class="admin-danger-desc">초기화 직전 현재 데이터베이스의 안전 백업 스냅샷이 자동으로 생성되며, 백업이 실패하면 초기화가 실행되지 않습니다.</div>
+            <button type="button" id="init-btn" class="danger-btn" onclick="window.clearDatabase()">전체 데이터 초기화</button>
         </div>
     `;
 }
@@ -1840,13 +2056,25 @@ window.executeCloudBackupEngine = function(isAutomatic = true) {
     const now = new Date();
     const timestamp = now.getTime();
     const dateString = MUtils.formatDateNow ? MUtils.formatDateNow(now) : now.toLocaleString();
-    const pCount = rawPostsSnapshot ? Object.keys(rawPostsSnapshot).length : 0;
-    const hCount = rawHorizonsSnapshot ? Object.keys(rawHorizonsSnapshot).length : 0;
-    const lCount = rawLettersSnapshot ? Object.keys(rawLettersSnapshot).length : 0;
-    const backupMeta = { timestamp, date: dateString, type: isAutomatic ? "자동" : "수동", pCount, hCount, lCount };
-    const backupPayload = { posts: rawPostsSnapshot || {}, horizons: rawHorizonsSnapshot || {}, letters: rawLettersSnapshot || {} };
-    const newBackupKey = database.ref().push().key;
-    return Promise.all([database.ref(`backupMeta/${newBackupKey}`).set(backupMeta), database.ref(`backupData/${newBackupKey}`).set(backupPayload)]).then(() => {
+    return Promise.all([
+        database.ref('posts').once('value'),
+        database.ref('horizons').once('value'),
+        database.ref('letters').once('value')
+    ]).then(([pSnap, hSnap, lSnap]) => {
+        const postsVal = pSnap.val() || {};
+        const horizonsVal = hSnap.val() || {};
+        const lettersVal = lSnap.val() || {};
+        const pCount = Object.keys(postsVal).length;
+        const hCount = Object.keys(horizonsVal).length;
+        const lCount = Object.keys(lettersVal).length;
+        const backupMeta = { timestamp, date: dateString, type: isAutomatic ? "자동" : "수동", pCount, hCount, lCount };
+        const backupPayload = { _createdAt: timestamp, posts: postsVal, horizons: horizonsVal, letters: lettersVal };
+        const newBackupKey = database.ref('backupMeta').push().key;
+        const updates = {};
+        updates[`backupMeta/${newBackupKey}`] = backupMeta;
+        updates[`backupData/${newBackupKey}`] = backupPayload;
+        return database.ref().update(updates);
+    }).then(() => {
         cleanExpiredBackupsTimeline();
         const modal = document.getElementById('backup-modal');
         if (modal && modal.style.display === 'flex') loadBackupTimelineList();
@@ -1866,12 +2094,16 @@ function cleanExpiredBackupsTimeline() {
     database.ref('backupMeta').once('value').then((snapshot) => {
         const backups = snapshot.val();
         if (!backups) return;
+        const updates = {};
         Object.keys(backups).forEach((key) => {
-            if (backups[key].timestamp < expirationThreshold) {
-                database.ref(`backupMeta/${key}`).remove().catch(() => {});
-                database.ref(`backupData/${key}`).remove().catch(() => {});
+            if ((backups[key]?.timestamp || 0) < expirationThreshold) {
+                updates[`backupMeta/${key}`] = null;
+                updates[`backupData/${key}`] = null;
             }
         });
+        if (Object.keys(updates).length > 0) {
+            return database.ref().update(updates);
+        }
     }).catch(() => {});
 }
 
@@ -1910,7 +2142,12 @@ window.deleteSelectedBackups = function() {
     const keysToDelete = Array.from(document.querySelectorAll('.backup-checkbox:checked')).map(cb => cb.value);
     if (keysToDelete.length === 0) return showSystemAlert('소멸시킬 백업 지점을 선택해주세요.');
     showSystemConfirm(`선택하신 ${keysToDelete.length}개의 백업 기록을 영구히 소멸시키겠습니까?`, function() {
-        Promise.all(keysToDelete.map(k => Promise.all([database.ref(`backupMeta/${k}`).remove(), database.ref(`backupData/${k}`).remove()]))).then(() => {
+        const updates = {};
+        keysToDelete.forEach(k => {
+            updates[`backupMeta/${k}`] = null;
+            updates[`backupData/${k}`] = null;
+        });
+        database.ref().update(updates).then(() => {
             if (document.getElementById('backup-select-all')) document.getElementById('backup-select-all').checked = false;
             if (document.getElementById('backup-period-select')) document.getElementById('backup-period-select').value = "";
             showSystemAlert('선택한 백업이 완전 소멸되었습니다.');
@@ -1933,20 +2170,22 @@ function loadBackupTimelineList() {
         if (loadingMsg) loadingMsg.style.display = 'none';
         const backups = snapshot.val();
         if (!backups) { container.innerHTML = `<p style="color:#94a3b8; font-size:0.85rem; padding:20px 0; text-align:center;">생성된 복구 지점이 없습니다.</p>`; return; }
-        const keys = Object.keys(backups).filter(k => backups[k].timestamp >= expirationThreshold).reverse();
+        const keys = Object.keys(backups)
+            .filter(k => (backups[k]?.timestamp || 0) >= expirationThreshold)
+            .sort((a, b) => (backups[b]?.timestamp || 0) - (backups[a]?.timestamp || 0));
         if (keys.length === 0) { container.innerHTML = `<p style="color:#94a3b8; font-size:0.85rem; padding:20px 0; text-align:center;">최근 30일 이내의 복구 지점이 없습니다.</p>`; return; }
         keys.forEach((key) => {
-            const item = backups[key];
+            const item = backups[key] || {};
             const badgeClass = item.type === "자동" ? "auto" : "manual";
             const safeKeyAttr = escapeHtml(key);
             const el = document.createElement('div'); el.className = 'backup-item';
             el.innerHTML = `
                 <div class="backup-item-row">
                     <div class="backup-item-left">
-                        <input type="checkbox" class="backup-checkbox" value="${safeKeyAttr}" data-timestamp="${Number(item.timestamp) || 0}" aria-label="${escapeHtml(item.date)} 백업 선택" onchange="window.syncBackupSelectAll();" style="accent-color:#f7a37f; width:16px; height:16px; cursor:pointer; flex-shrink:0;">
+                        <input type="checkbox" class="backup-checkbox" value="${safeKeyAttr}" data-timestamp="${Number(item.timestamp) || 0}" aria-label="${escapeHtml(item.date || '')} 백업 선택" onchange="window.syncBackupSelectAll();" style="accent-color:#f7a37f; width:16px; height:16px; cursor:pointer; flex-shrink:0;">
                         <div class="backup-info">
-                            <div class="backup-time-title">${escapeHtml(item.date)} <span class="backup-badge-type ${badgeClass}">${escapeHtml(item.type)}</span></div>
-                            <div class="backup-counts">기록된 글 ${item.pCount || 0}개 ㅣ 비밀 기록 ${item.hCount || 0}개 ㅣ 띄워진 편지 ${item.lCount || 0}개</div>
+                            <div class="backup-time-title">${escapeHtml(item.date || '')} <span class="backup-badge-type ${badgeClass}">${escapeHtml(item.type || '')}</span></div>
+                            <div class="backup-counts">기록된 글 ${Number(item.pCount) || 0}개 ㅣ 비밀 기록 ${Number(item.hCount) || 0}개 ㅣ 띄워진 편지 ${Number(item.lCount) || 0}개</div>
                         </div>
                     </div>
                     <div class="backup-item-actions">
@@ -2030,7 +2269,7 @@ window.downloadBackupFile = function(key, format) {
                 txt += `======================================================\n`;
             });
 
-            const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+            const blob = new Blob(['\uFEFF' + txt], { type: "text/plain;charset=utf-8" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
@@ -2122,10 +2361,30 @@ window.downloadBackupFile = function(key, format) {
 
             const doc = iframe.contentWindow.document;
             doc.open(); doc.write(html); doc.close();
-            setTimeout(() => {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-            }, 600);
+
+            let printTriggered = false;
+            const runPrintOnce = () => {
+                if (printTriggered) return;
+                printTriggered = true;
+                try {
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                } catch {}
+            };
+            const cleanupFrame = () => {
+                if (iframe.parentNode) iframe.remove();
+            };
+            iframe.contentWindow.addEventListener('afterprint', cleanupFrame, { once: true });
+            setTimeout(cleanupFrame, 60000);
+
+            if (doc.fonts && doc.fonts.ready) {
+                Promise.race([
+                    doc.fonts.ready,
+                    new Promise(resolve => setTimeout(resolve, 2000))
+                ]).then(() => setTimeout(runPrintOnce, 100));
+            } else {
+                setTimeout(runPrintOnce, 600);
+            }
         }
     }).catch(err => {
         showSystemAlert("백업 파일 내보내기 중 오류가 발생했습니다: " + (err.message || err));
@@ -2134,18 +2393,22 @@ window.downloadBackupFile = function(key, format) {
 
 window.restoreFromTargetBackupPoint = function(key) {
     if (!isAdmin || !database) return;
-    showSystemConfirm('선택하신 시점으로 바다 데이터를 덮어씌워 복구하시겠습니까?', function() {
+    showSystemConfirm('선택하신 시점으로 바다 데이터를 덮어씌워 복구하시겠습니까? (복구 직전 안전 백업이 생성됩니다)', function() {
         database.ref(`backupData/${key}`).once('value').then((snapshot) => {
             const targetBackup = snapshot.val();
-            if (!targetBackup) return showSystemAlert("복구할 원본 데이터가 유실되었습니다.");
-            return Promise.all([
-                database.ref('posts').set(targetBackup.posts || null),
-                database.ref('horizons').set(targetBackup.horizons || null),
-                database.ref('letters').set(targetBackup.letters || null)
-            ]).then(() => {
-                showSystemAlert('수평선 너머 바다가 완전 복원되었습니다.');
-                window.closeBackupModal();
+            if (!targetBackup) throw new Error("복구할 원본 데이터가 유실되었습니다.");
+            return window.executeCloudBackupEngine(true).then(() => targetBackup);
+        }).then((targetBackup) => {
+            return database.ref().update({
+                posts: targetBackup.posts || null,
+                horizons: targetBackup.horizons || null,
+                letters: targetBackup.letters || null
             });
+        }).then(() => {
+            cancelEdit();
+            closeDetailModal();
+            showSystemAlert('수평선 너머 바다가 완전 복원되었습니다.');
+            window.closeBackupModal();
         }).catch(err => {
             showSystemAlert('백업 복구 중 오류가 발생했습니다: ' + (err.message || err));
         });
@@ -2286,13 +2549,17 @@ window.openEnvironmentSettingsModal = function() {
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
         modal.setAttribute('aria-label', '서재 환경 조작');
-        modal.onclick = () => { closeAllCustomDropdowns(); modal.style.display = 'none'; syncModalScrollLock(); };
+        modal.onclick = (e) => window.handleModalBackdropClick(e, () => {
+            closeAllCustomDropdowns();
+            modal.style.display = 'none';
+            syncModalScrollLock();
+        });
         modal.innerHTML = `
-            <div class="modal-content" onclick="event.stopPropagation(); window.closeAllCustomDropdowns();" style="max-width:350px; overflow:visible;">
+            <div class="modal-content" onclick="event.stopPropagation(); window.closeAllCustomDropdowns();" style="max-width:350px;">
                 <h3 style="background:linear-gradient(135deg, #fff, #90e0ef); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:20px; font-size:1.3rem;">⚙️ 서재 환경 조작</h3>
                 <div class="env-panel-area" style="position:relative; z-index:20;">
                     <label class="env-label" style="color:#90e0ef;">🌅 시간대 배경</label>
-                    <select id="time-select" class="env-select-box" style="display:none !important;">
+                    <select id="time-select" style="display:none !important;">
                         <option value="auto">⏱️ 자동 (실시간 동기화)</option>
                         <option value="morning">🌅 아침 (물안개 청록)</option>
                         <option value="day">☀️ 낮 (스카이 블루)</option>
@@ -2318,9 +2585,9 @@ window.openEnvironmentSettingsModal = function() {
                         </div>
                     </div>
                 </div>
-                <div class="env-panel-area" style="margin-bottom:25px; position:relative; z-index:10;">
+                <div class="env-panel-area" style="position:relative; z-index:10;">
                     <label class="env-label" style="color:#f7a37f;">⛅ 날씨 효과</label>
-                    <select id="weather-select" class="env-select-box" style="display:none !important;">
+                    <select id="weather-select" style="display:none !important;">
                         <option value="auto">📍 자동 (현재 위치 기반)</option>
                         <option value="clear">☀️ 맑음 (평온한 바다)</option>
                         <option value="rain">🌧️ 비 (비 내리는 바다)</option>
@@ -2342,6 +2609,13 @@ window.openEnvironmentSettingsModal = function() {
                             <button type="button" role="option" class="custom-dropdown-item" data-val="rain" onclick="window.selectEnvOption('weather-select', 'rain', '🌧️ 비 (비 내리는 바다)', event)">🌧️ 비 (비 내리는 바다)</button>
                             <button type="button" role="option" class="custom-dropdown-item" data-val="snow" onclick="window.selectEnvOption('weather-select', 'snow', '❄️ 눈 (눈 내리는 바다)', event)">❄️ 눈 (눈 내리는 바다)</button>
                         </div>
+                    </div>
+                </div>
+                <div class="env-panel-area" style="margin-bottom:22px;">
+                    <label class="env-label" style="color:#a7f3d0;">🔔 새 글 푸시 알림</label>
+                    <div class="env-noti-row">
+                        <span id="env-noti-status" class="env-noti-status">알림 권한 확인 중...</span>
+                        <button type="button" id="env-noti-btn" class="env-noti-btn" onclick="window.enableVisitorNotifications()">알림 켜기</button>
                     </div>
                 </div>
                 <div style="display:flex; gap:10px; justify-content:center;">
@@ -2376,6 +2650,7 @@ window.openEnvironmentSettingsModal = function() {
             el.setAttribute('aria-selected', String(sel));
         });
     }
+    updateEnvNotiUI();
     modal.style.display = 'flex';
     syncModalScrollLock();
 };
@@ -2474,9 +2749,14 @@ document.addEventListener('DOMContentLoaded', function() {
     injectRandomMemoryButton();
     window.injectTimeGearButton();
     syncWeatherAndWidget();
-    setInterval(syncWeatherAndWidget, 30 * 60000);
+    setInterval(() => {
+        if (!document.hidden) syncWeatherAndWidget();
+    }, 30 * 60000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) applyTimeBasedThemeEngine();
+    });
     renderUI();
-    listenPosts(); listenHorizons(); listenLetters();
+    listenPosts();
     initMusicPlayerEngine();
     syncReaderFontSizeButtons();
     syncSearchClearBtn();
@@ -2599,6 +2879,17 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // 모달 오픈 상태에서 바깥 배경으로 스크롤 이벤트가 전달(Scroll Chaining)되는 현상 완벽 차단
+function findScrollableAncestor(target) {
+    let el = target && target.nodeType === 1 ? target : target?.parentElement;
+    while (el && el !== document.body && !el.classList.contains('modal') && !el.classList.contains('donation-modal-overlay') && !el.classList.contains('pin-modal-overlay')) {
+        if (typeof el.matches === 'function' && el.matches('#detail-text, .guide-scroll-area, .backup-timeline-wrapper, .custom-dropdown-menu, .modal-content, .donation-modal-content, .pin-modal-content')) {
+            if (el.scrollHeight > el.clientHeight + 1) return el;
+        }
+        el = el.parentElement;
+    }
+    return null;
+}
+
 let touchStartY = 0;
 document.addEventListener('touchstart', function(e) {
     if (e.touches && e.touches.length === 1) {
@@ -2608,11 +2899,10 @@ document.addEventListener('touchstart', function(e) {
 
 document.addEventListener('touchmove', function(e) {
     if (!isAnyModalOpen()) return;
-    const scrollable = e.target.closest('#detail-text, .guide-scroll-area, .backup-timeline-wrapper, .custom-dropdown-menu');
+    if (e.target && e.target.type === 'range') return;
+    const scrollable = findScrollableAncestor(e.target);
     if (!scrollable) {
-        if (e.target.type === 'range') return;
-        const modalContent = e.target.closest('.modal-content');
-        if (modalContent && modalContent.scrollHeight > modalContent.clientHeight + 2) return;
+        if (isEditableInput(e.target)) return;
         e.preventDefault();
         return;
     }
@@ -2620,33 +2910,29 @@ document.addEventListener('touchmove', function(e) {
     const deltaY = touchStartY - currentY;
     const isAtTop = scrollable.scrollTop <= 0;
     const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1;
-    if (scrollable.scrollHeight <= scrollable.clientHeight) {
-        e.preventDefault();
-    } else if ((isAtTop && deltaY < 0) || (isAtBottom && deltaY > 0)) {
+    if ((isAtTop && deltaY < 0) || (isAtBottom && deltaY > 0)) {
         e.preventDefault();
     }
 }, { passive: false });
 
 document.addEventListener('wheel', function(e) {
-    if (!isAnyModalOpen()) return;
-    const scrollable = e.target.closest('#detail-text, .guide-scroll-area, .backup-timeline-wrapper, .custom-dropdown-menu');
+    if (e.ctrlKey || !isAnyModalOpen()) return;
+    const scrollable = findScrollableAncestor(e.target);
     if (!scrollable) {
-        const modalContent = e.target.closest('.modal-content');
-        if (modalContent && modalContent.scrollHeight > modalContent.clientHeight + 2) return;
+        if (isEditableInput(e.target)) return;
         e.preventDefault();
         return;
     }
     const isAtTop = scrollable.scrollTop <= 0;
     const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1;
-    if (scrollable.scrollHeight <= scrollable.clientHeight) {
-        e.preventDefault();
-    } else if ((isAtTop && e.deltaY < 0) || (isAtBottom && e.deltaY > 0)) {
+    if ((isAtTop && e.deltaY < 0) || (isAtBottom && e.deltaY > 0)) {
         e.preventDefault();
     }
 }, { passive: false });
 
-// 수면 파문 효과 (동작 줄이기 선호 설정 존중)
+// 수면 파문 효과 (드래그/배경 클릭 판별용 타겟 추적은 reduced-motion 여부와 무관하게 항상 기록)
 document.addEventListener('pointerdown', function(e) {
+    lastPointerDownTarget = e.target;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ripple = document.createElement('div');
     ripple.className = 'water-ripple';
@@ -2658,7 +2944,7 @@ document.addEventListener('pointerdown', function(e) {
 }, { passive: true });
 
 // ==========================================
-// 🛡️ 서재 기록 보안 시스템 (무단 복제 Ctrl+C/X/A, 우클릭, 드래그, 저장/인쇄/소스보기, 캡처 완벽 차단)
+// 🛡️ 서재 기록 보안 시스템 (방문자 무단 복제 차단, 로그인된 기록자는 자유롭게 편집·복사 가능)
 // ==========================================
 function isEditableInput(target) {
     if (!target || !target.tagName) return false;
@@ -2668,24 +2954,24 @@ function isEditableInput(target) {
 
 // 1. 마우스 우클릭(컨텍스트 메뉴) 차단
 document.addEventListener('contextmenu', function(e) {
-    if (isEditableInput(e.target)) return;
+    if (isAdmin || isEditableInput(e.target)) return;
     e.preventDefault();
 });
 
-// 2. 마우스 드래그 및 텍스트 블록 선택 원천 차단
+// 2. 마우스 드래그 및 텍스트 블록 선택 차단
 document.addEventListener('dragstart', function(e) {
-    if (isEditableInput(e.target)) return;
+    if (isAdmin || isEditableInput(e.target)) return;
     e.preventDefault();
 });
 
 document.addEventListener('selectstart', function(e) {
-    if (isEditableInput(e.target)) return;
+    if (isAdmin || isEditableInput(e.target)) return;
     e.preventDefault();
 });
 
-// 3. 복사(Copy) 및 잘라내기(Cut) 이벤트 원천 차단 + 클립보드 보호 문구 덮어쓰기
+// 3. 복사(Copy) 및 잘라내기(Cut) 이벤트 차단 + 클립보드 보호 문구 덮어쓰기
 function blockClipboardCopy(e) {
-    if (isEditableInput(e.target)) return;
+    if (isAdmin || isEditableInput(e.target)) return;
     e.preventDefault();
     if (e.clipboardData) {
         e.clipboardData.setData('text/plain', '서재의 기록은 눈과 마음으로만 담아주세요.');
@@ -2697,7 +2983,7 @@ function blockClipboardCopy(e) {
 document.addEventListener('copy', blockClipboardCopy);
 document.addEventListener('cut', blockClipboardCopy);
 
-// 4. 키보드 단축키 차단 (Ctrl+C, Ctrl+X, Ctrl+A, Ctrl+S, Ctrl+U, Ctrl+P, F12, 개발자도구, 캡처 키) & 모달 네비게이션
+// 4. 키보드 단축키 차단 (방문자 Ctrl+C/X/A, S/U/P, DevTools, 캡처 키) & 모달 네비게이션
 document.addEventListener('keydown', function(e) {
     const key = (e.key || '').toLowerCase();
     const isCtrlOrCmd = e.ctrlKey || e.metaKey;
@@ -2708,24 +2994,12 @@ document.addEventListener('keydown', function(e) {
     if (sysModal && (sysModal.style.display === 'flex' || sysModal.style.display === 'block')) {
         if (e.key === 'Escape') {
             e.preventDefault();
-            sysModal.style.display = 'none';
-            const cb = currentSystemCancelCallback;
-            currentSystemCancelCallback = null;
-            currentSystemConfirmCallback = null;
-            isSystemAlertSingleButton = false;
-            syncModalScrollLock();
-            if (cb) cb();
+            dismissActiveSystemModal(false);
             return;
         }
-        if (e.key === 'Enter' && isSystemAlertSingleButton) {
+        if (e.key === 'Enter' && activeSystemModal && activeSystemModal.type === 'alert') {
             e.preventDefault();
-            sysModal.style.display = 'none';
-            const cb = currentSystemConfirmCallback;
-            currentSystemCancelCallback = null;
-            currentSystemConfirmCallback = null;
-            isSystemAlertSingleButton = false;
-            syncModalScrollLock();
-            if (cb) cb();
+            dismissActiveSystemModal(true);
             return;
         }
     }
@@ -2796,50 +3070,51 @@ document.addEventListener('keydown', function(e) {
         if (e.key === 'ArrowRight' && idx !== -1 && idx < list.length - 1) { openDetailModal(list[idx + 1].id, activeView === currentView ? undefined : activeView); return; }
     }
 
-    // (B) 복사(Ctrl+C), 잘라내기(Ctrl+X), 전체선택(Ctrl+A) 차단 (입력창 내부 제외)
-    if (!inInput && isCtrlOrCmd && (key === 'c' || key === 'x' || key === 'a')) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (navigator.clipboard) {
-            navigator.clipboard.writeText('서재의 기록은 눈과 마음으로만 담아주세요.').catch(() => {});
+    if (!isAdmin) {
+        // (B) 복사(Ctrl+C), 잘라내기(Ctrl+X), 전체선택(Ctrl+A) 차단 (입력창 내부 제외)
+        if (!inInput && isCtrlOrCmd && (key === 'c' || key === 'x' || key === 'a')) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (key !== 'a') {
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText('서재의 기록은 눈과 마음으로만 담아주세요.').catch(() => {});
+                }
+                showSystemAlert('서재의 기록은 눈과 마음으로만 담아주세요.');
+            }
+            return;
         }
-        showSystemAlert('서재의 기록은 눈과 마음으로만 담아주세요.');
-        return;
-    }
 
-    // (C) 페이지 저장(Ctrl+S), 소스 보기(Ctrl+U), 인쇄(Ctrl+P) 차단
-    if (isCtrlOrCmd && (key === 's' || key === 'u' || key === 'p')) {
-        e.preventDefault();
-        e.stopPropagation();
-        showSystemAlert('서재의 기록은 눈과 마음으로만 담아주세요.');
-        return;
-    }
-
-    // (D) 개발자 도구 단축키(F12, Ctrl+Shift+I/J/C) 차단
-    if (
-        e.key === 'F12' ||
-        (isCtrlOrCmd && e.shiftKey && (key === 'i' || key === 'j' || key === 'c'))
-    ) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-    }
-
-    // (E) 화면 캡처 단축키(PrintScreen, Mac Cmd+Shift+3/4/5/S, Win+Shift+S) 차단
-    if (
-        e.key === 'PrintScreen' ||
-        (e.metaKey && e.shiftKey && (key === '3' || key === '4' || key === '5' || key === 's'))
-    ) {
-        e.preventDefault();
-        if (navigator.clipboard) {
-            navigator.clipboard.writeText('').catch(() => {});
+        // (C) 페이지 저장(Ctrl+S), 소스 보기(Ctrl+U), 인쇄(Ctrl+P) 차단
+        if (isCtrlOrCmd && (key === 's' || key === 'u' || key === 'p')) {
+            e.preventDefault();
+            e.stopPropagation();
+            showSystemAlert('서재의 기록은 눈과 마음으로만 담아주세요.');
+            return;
         }
-        showSystemAlert('서재의 기록은 눈과 마음으로만 담아주세요.');
+
+        // (D) 개발자 도구 단축키(F12, Ctrl+Shift+I/J/C) 차단
+        if (
+            e.key === 'F12' ||
+            (isCtrlOrCmd && e.shiftKey && (key === 'i' || key === 'j' || key === 'c'))
+        ) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+
+        // (E) Mac 화면 캡처 단축키(Cmd+Shift+3/4/5/S) 차단 (PrintScreen은 keyup에서 단일 알림 처리)
+        if (e.metaKey && e.shiftKey && (key === '3' || key === '4' || key === '5' || key === 's')) {
+            e.preventDefault();
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText('').catch(() => {});
+            }
+            showSystemAlert('서재의 기록은 눈과 마음으로만 담아주세요.');
+        }
     }
 });
 
 document.addEventListener('keyup', function(e) {
-    if (e.key === 'PrintScreen') {
+    if (!isAdmin && e.key === 'PrintScreen') {
         if (navigator.clipboard) {
             navigator.clipboard.writeText('').catch(() => {});
         }

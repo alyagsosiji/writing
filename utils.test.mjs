@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import utils from './utils.js';
+
+test('sha256Hex matches Node crypto SHA-256 for empty, ASCII, PIN, and UTF-8 inputs', () => {
+  for (const sample of ['', 'abc', 'marizon-pin-v1:260416', '수평선 너머의 서재 🌊']) {
+    const expected = crypto.createHash('sha256').update(sample, 'utf8').digest('hex');
+    assert.equal(utils.sha256Hex(sample), expected);
+  }
+  assert.equal(
+    utils.sha256Hex('marizon-pin-v1:260416'),
+    'c1e2aa2709615856c1c69c742610049ffd1cca68e8f2ffb79e6cee7594499121'
+  );
+});
 
 test('parseCustomDate handles 24h and Korean 오전/오후 legacy timestamps accurately', () => {
   const am = utils.parseCustomDate('2026. 6. 18. 오전 9:05:00');

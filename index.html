@@ -8,21 +8,24 @@
     
     <meta name="description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시, 하은이라는 기록자가 글을 서재라는 바다에 기록하는 문학적 아카이브 공간입니다.">
 
+    <link rel="canonical" href="https://marizon.live/">
     <meta property="og:title" content="수평선 너머의 서재">
     <meta property="og:description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시, 하은이라는 기록자가 글을 서재라는 바다에 기록하는 문학적 아카이브 공간입니다.">
-    <meta property="og:image" content="글_하은.png">
+    <meta property="og:url" content="https://marizon.live/">
+    <meta property="og:image" content="https://marizon.live/icons/og-image.jpg">
     <meta property="og:type" content="website">
-    <link rel="icon" href="글_하은.png" type="image/png">
-    <link rel="shortcut icon" href="멘헤라_하은.png" type="image/png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="수평선 너머의 서재">
+    <meta name="twitter:description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시, 하은이라는 기록자가 글을 서재라는 바다에 기록하는 문학적 아카이브 공간입니다.">
+    <meta name="twitter:image" content="https://marizon.live/icons/og-image.jpg">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
     
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#061630">
 
-    <link rel="icon" type="image/png" sizes="192x192" href="글_하은.png">
-    <link rel="apple-touch-icon" href="글_하은.png">
-    <link rel="apple-touch-icon" sizes="152x152" href="글_하은.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="글_하은.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="수평선 너머의 서재">
@@ -33,11 +36,11 @@
 
     <link rel="stylesheet" href="style.css">
     
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app-check.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app-check.js"></script>
 </head>
 <body>
 
@@ -83,7 +86,6 @@
                 <div class="auth-flex">
                     <button type="button" id="login-btn" onclick="window.openModal()">기록자 로그인</button>
                     <div id="admin-menu" style="display: none; gap: 10px;">
-                        <button type="button" id="init-btn" class="danger-btn" onclick="window.clearDatabase()">초기화</button>
                         <button type="button" id="current-user-btn" disabled style="cursor: default; pointer-events: none; border-color: #90e0ef; color: #90e0ef;"></button>
                         <button type="button" id="logout-btn" onclick="window.logout()">나가기</button>
                     </div>
@@ -200,11 +202,11 @@
         </main>
 
         <footer>
-            <h4>마리존 - 수평선 너머의 바다, 그 곳에 있는 서재</h4><br>
-            <p>&copy; 2026. KUSE. BGM - Ethereal Horizon</p><br>
-            <p>&copy; 2026. atritime. &amp; haeun. writing.</p><br>
-            <p>&copy; 2026. atritime. site code, design.</p><br>
-            <p>아시 ❤️ 하은</p><br>
+            <h4>마리존 - 수평선 너머의 바다, 그 곳에 있는 서재</h4>
+            <p>&copy; 2026. KUSE. BGM - Ethereal Horizon</p>
+            <p>&copy; 2026. atritime. &amp; haeun. writing.</p>
+            <p>&copy; 2026. atritime. site code, design.</p>
+            <p>아시 ❤️ 하은</p>
             <div class="footer-business-contact">
                 Business &amp; Inquiries : <a href="mailto:inquiry.writing@gmail.com">inquiry.writing@gmail.com</a>
             </div>
@@ -215,7 +217,7 @@
     </div>
 
     <!-- 서재 안내실 모달 -->
-    <div id="library-modal" class="modal" role="dialog" aria-modal="true" aria-label="서재 안내실" onclick="window.closeLibraryModal()">
+    <div id="library-modal" class="modal" role="dialog" aria-modal="true" aria-label="서재 안내실" onclick="window.handleModalBackdropClick(event, window.closeLibraryModal)">
         <div class="modal-content backup-modal-content" onclick="event.stopPropagation()" style="max-width: 520px !important;">
             <div class="detail-popup-header">
                 <h3>📖 수평선 너머의 바다, 서재 안내실</h3>
@@ -241,7 +243,7 @@
                         <li><span class="bullet">•</span><span>파도 모양(🌊)의 버튼은 누를 시 사이트 최상단으로 이동합니다.</span></li>
                         <li><span class="bullet">•</span><span>책갈피(🔖) 기능으로 마음에 와닿는 기록을 보관하고 모아볼 수 있습니다.</span></li>
                         <li><span class="bullet">•</span><span>우측 하단 음악창에서 BGM과 파도 소리(ASMR) 동시 재생 및 개별 볼륨을 조절하실 수 있습니다.</span></li>
-                        <li><span class="bullet">•</span><span>음악창 위의 설정(⚙️) 버튼 또는 상단 시간·날씨 위젯을 눌러 배경 및 날씨 효과를 자동 또는 수동으로 적용하실 수 있습니다.</span></li>
+                        <li><span class="bullet">•</span><span>음악창 위의 설정(⚙️) 버튼 또는 상단 시간·날씨 위젯을 눌러 배경, 날씨 효과 및 새 글 푸시 알림을 설정하실 수 있습니다.</span></li>
                         <li><span class="bullet">•</span><span>우측 상단의 날씨 위젯과 서재 배경은 현재 계신 곳의 날씨(위치 권한 거부 시 기본 부산 기준)를 실시간으로 반영합니다.</span></li>
                         <li><span class="bullet">•</span><span>글 목록 모드는 리스트, 갤러리, 스크롤(무한 스크롤)을 선택하여 보실 수 있습니다.</span></li>
                         <li><span class="bullet">•</span><span>사이트 이름 마리존(Marizon)의 유래는 라틴어 Mar(바다) + 영어 Horizon(수평선)의 합성어로 ‘수평선 너머의 바다’라는 의미입니다.</span></li>
@@ -267,20 +269,20 @@
     </div>
 
     <!-- 로그인 모달 -->
-    <div id="login-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록자 인증" onclick="window.closeModal()">
+    <div id="login-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록자 인증" onclick="window.handleModalBackdropClick(event, window.closeModal)">
         <div class="modal-content" onclick="event.stopPropagation()">
             <h3>기록자 인증</h3>
             <input type="text" id="admin-id" aria-label="기록자 아이디" autocomplete="username" placeholder="아이디 (아시 / 하은)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('admin-pw')?.focus(); }">
             <input type="password" id="admin-pw" aria-label="비밀번호" autocomplete="current-password" placeholder="비밀번호" onkeydown="if(event.key==='Enter') window.login()">
             <div class="modal-buttons">
-                <button type="button" onclick="window.login()">로그인</button>
+                <button type="button" id="login-submit-btn" onclick="window.login()">로그인</button>
                 <button type="button" onclick="window.closeModal()" class="cancel-btn">취소</button>
             </div>
         </div>
     </div>
 
     <!-- 기록자 관리창 (백업 & 서재 설정) -->
-    <div id="backup-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록자 관리창" onclick="window.closeBackupModal()">
+    <div id="backup-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록자 관리창" onclick="window.handleModalBackdropClick(event, window.closeBackupModal)">
         <div class="modal-content backup-modal-content" onclick="event.stopPropagation()">
             <div class="detail-popup-header">
                 <h3>👑 기록자 관리창</h3>
@@ -288,8 +290,8 @@
             </div>
             
             <div class="admin-tab-header-node">
-                <button id="admin-btn-backup" class="admin-tab-node-btn" onclick="window.switchAdminTab('backup')" style="color:#f7a37f; border-bottom:2px solid #f7a37f;">💾 데이터 백업</button>
-                <button id="admin-btn-settings" class="admin-tab-node-btn" onclick="window.switchAdminTab('settings')" style="color:#64748b; border-bottom:2px solid transparent;">⚙️ 서재 설정</button>
+                <button type="button" id="admin-btn-backup" class="admin-tab-node-btn" onclick="window.switchAdminTab('backup')" style="color:#f7a37f; border-bottom:2px solid #f7a37f;">💾 데이터 백업</button>
+                <button type="button" id="admin-btn-settings" class="admin-tab-node-btn" onclick="window.switchAdminTab('settings')" style="color:#64748b; border-bottom:2px solid transparent;">⚙️ 서재 설정</button>
             </div>
 
             <div id="backup-delete-controls" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:0 5px; gap: 10px; flex-wrap: wrap;">
@@ -299,14 +301,14 @@
                 </label>
                 
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap: wrap;">
-                    <button onclick="window.triggerManualBackup()" class="manual-backup-btn">✨ 수동 백업</button>
-                    <select id="backup-period-select" onchange="window.selectBackupsByPeriod(this.value)" style="height:30px; margin:0; width:auto; background:rgba(3,10,23,0.8); border:1px solid rgba(247,163,127,0.3); color:#fff; padding:0 10px; border-radius:6px; font-size:0.75rem; outline:none; cursor:pointer;">
+                    <button type="button" onclick="window.triggerManualBackup()" class="manual-backup-btn">✨ 수동 백업</button>
+                    <select id="backup-period-select" aria-label="백업 삭제 기간 선택" onchange="window.selectBackupsByPeriod(this.value)">
                         <option value="">기간 선택</option>
                         <option value="7">7일 이전</option>
                         <option value="14">14일 이전</option>
                         <option value="all">모두 선택</option>
                     </select>
-                    <button onclick="window.deleteSelectedBackups()" class="danger-btn" style="height:30px; display:flex; align-items:center; margin:0; padding:0 12px; font-size:0.75rem; border-radius:6px;">선택 소멸</button>
+                    <button type="button" onclick="window.deleteSelectedBackups()" class="danger-btn" style="height:30px; display:flex; align-items:center; margin:0; padding:0 12px; font-size:0.75rem; border-radius:6px;">선택 소멸</button>
                 </div>
             </div>
 
@@ -318,18 +320,21 @@
             </div>
 
             <div class="modal-buttons" style="margin-top: 20px;">
-                <button onclick="window.closeBackupModal()" class="cancel-btn">닫기</button>
+                <button type="button" onclick="window.closeBackupModal()" class="cancel-btn">닫기</button>
             </div>
         </div>
     </div>
 
     <!-- 글 상세 독서 뷰어 모달 (글자 크기 조절 / 책갈피 / 읽기 진행률 / 이전·다음 글 이동 포함) -->
-    <div id="detail-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록 상세 읽기" onclick="window.closeDetailModal()">
+    <div id="detail-modal" class="modal" role="dialog" aria-modal="true" aria-label="기록 상세 읽기" onclick="window.handleModalBackdropClick(event, window.closeDetailModal)">
         <div class="modal-content detail-modal-box" onclick="event.stopPropagation()">
             <div class="detail-popup-header">
                 <div class="detail-header-top">
                     <h3 id="detail-title">제목</h3>
-                    <button type="button" id="detail-bookmark-btn" class="detail-bookmark-btn" aria-pressed="false" onclick="window.toggleCurrentDetailBookmark()" title="책갈피 등록 (클릭 시 등록)">🔖 책갈피 안 됨</button>
+                    <div class="detail-header-actions">
+                        <button type="button" id="detail-share-btn" class="detail-share-btn" onclick="window.copyCurrentDetailLink()" title="이 기록의 링크 복사">🔗 링크</button>
+                        <button type="button" id="detail-bookmark-btn" class="detail-bookmark-btn" aria-pressed="false" onclick="window.toggleCurrentDetailBookmark()" title="책갈피 등록 (클릭 시 등록)">🔖 책갈피 안 됨</button>
+                    </div>
                 </div>
                 <div class="detail-meta-row">
                     <span id="detail-date" class="date">날짜</span>
@@ -372,7 +377,7 @@
     </div>
         
     <!-- 후원 안내 모달 -->
-    <div id="donation-modal" class="donation-modal-overlay" role="dialog" aria-modal="true" aria-label="따뜻한 마음 보내기" style="display: none;" onclick="window.closeDonationModal()">
+    <div id="donation-modal" class="donation-modal-overlay" role="dialog" aria-modal="true" aria-label="따뜻한 마음 보내기" style="display: none;" onclick="window.handleModalBackdropClick(event, window.closeDonationModal)">
         <div class="donation-modal-content" onclick="event.stopPropagation()">
             <button type="button" class="close-donation" aria-label="후원 안내 닫기" onclick="window.closeDonationModal()">&times;</button>
             <h3 class="donation-title">따뜻한 마음 보내기</h3>
@@ -383,7 +388,7 @@
                 지켜나가는 큰 힘이 됩니다.
             </p>
             <div class="qr-image-box">
-                <img src="kakao_qr.png" alt="카카오페이 QR코드" class="qr-img">
+                <img src="kakao_qr.png" alt="카카오페이 QR코드" class="qr-img" loading="lazy">
             </div>
             <p class="donation-guide">
                 카카오톡 카메라나 페이 앱으로<br>
@@ -418,7 +423,7 @@
         </div>
     </div>
 
-    <script src="utils.js"></script>
-    <script src="script.js"></script>
+    <script defer src="utils.js"></script>
+    <script defer src="script.js"></script>
 </body>
 </html>
