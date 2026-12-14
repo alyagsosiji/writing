@@ -103,3 +103,20 @@ test('countTextStats calculates characters and reading time cleanly', () => {
   const long = utils.countTextStats('가'.repeat(1000));
   assert.equal(long.readingMinutes, 3);
 });
+
+test('resolveTimeThemeMode maps automatic hours and manual overrides', () => {
+  assert.equal(utils.resolveTimeThemeMode('auto', 6), 'morning');
+  assert.equal(utils.resolveTimeThemeMode('auto', 12), 'day');
+  assert.equal(utils.resolveTimeThemeMode('auto', 18), 'evening');
+  assert.equal(utils.resolveTimeThemeMode('auto', 20), 'night');
+  assert.equal(utils.resolveTimeThemeMode('auto', 2), 'night');
+  assert.equal(utils.resolveTimeThemeMode('evening', 10), 'evening');
+});
+
+test('formatTo24Hour normalizes midnight 24h and Korean AM/PM edge formats', () => {
+  assert.equal(utils.formatTo24Hour('2026. 06. 18. 24:05:00'), '2026. 06. 18. 00:05:00');
+  assert.equal(utils.formatTo24Hour('2026. 06. 18. 오전 12:15:00'), '2026. 06. 18. 00:15:00');
+  assert.equal(utils.formatTo24Hour('2026. 06. 18. 오후 12:30:00'), '2026. 06. 18. 12:30:00');
+  assert.equal(utils.formatTo24Hour('2026. 06. 18. 오후 3:05:00'), '2026. 06. 18. 15:05:00');
+  assert.equal(utils.formatTo24Hour(''), '');
+});

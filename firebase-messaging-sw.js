@@ -1,5 +1,5 @@
 /* firebase-messaging-sw.js - PWA 렌더링 최적화 및 백그라운드 푸시 통합 */
-const CACHE_NAME = 'writing-final-v6.12b';
+const CACHE_NAME = 'writing-final-v6.12c';
 const ASSETS_TO_CACHE = [
     './',
     'index.html',
@@ -14,7 +14,14 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+        caches.open(CACHE_NAME).then((cache) =>
+            Promise.all(ASSETS_TO_CACHE.map((url) =>
+                fetch(new Request(url, { cache: 'reload' })).then((res) => {
+                    if (!res.ok) throw new Error('Precache HTTP ' + res.status + ' for ' + url);
+                    return cache.put(url, res);
+                })
+            ))
+        )
     );
 });
 
@@ -30,7 +37,13 @@ self.addEventListener('fetch', (event) => {
     if (event.request.destination === 'audio' || url.pathname.endsWith('.mp3') || url.pathname.endsWith('.wav')) return;
     if (url.hostname.includes('cdnjs.cloudflare.com') || url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
         event.respondWith(
-            fetch(event.request).catch(() => caches.match(event.request).then((res) => res || new Response('', { status: 504 })))
+            fetch(event.request).then((response) => {
+                if (response && (response.status === 200 || response.type === 'opaque')) {
+                    const clone = response.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                }
+                return response;
+            }).catch(() => caches.match(event.request).then((res) => res || new Response('', { status: 504 })))
         );
         return;
     }

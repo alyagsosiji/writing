@@ -83,11 +83,21 @@ const postsPerPage = 6;
 let allPosts = [];
 let allHorizons = [];
 let allLetters = [];
+const DEFAULT_PAGE_TITLE = '수평선 너머의 서재';
 let editTargetKey = null;
+let isEditDirty = false;
 let searchKeyword = '';
 let searchAuthor = 'all';
 let isSubmitting = false;
 let searchDebounceTimer = null;
+
+function safeDecodeURIComponent(str) {
+    try {
+        return decodeURIComponent(String(str || ''));
+    } catch {
+        return '';
+    }
+}
 
 // ✍️ 실시간 글자 수 카운터 및 임시저장 상태 표시 엔진
 function updateCharCounter(type) {
@@ -131,6 +141,7 @@ function initDraftAutoSaveEngine() {
         field.addEventListener('input', () => {
             const isPostField = id.startsWith('post-');
             if (isPostField && editTargetKey) {
+                isEditDirty = true;
                 updateCharCounter('post');
                 return;
             }
@@ -184,6 +195,7 @@ window.clearDraftManual = function(type) {
 // 🔒 모달 오픈 시 바깥 배경 스크롤 완전 잠금/복원 엔진 (모바일 터치 & PC 휠 스크롤 체이닝 원천 차단)
 let lockedScrollY = 0;
 let isBodyScrollLocked = false;
+let lastFocusedBeforeModal = null;
 let lastPointerDownTarget = null;
 window.handleModalBackdropClick = function(event, closeFn) {
     if (event && event.target === event.currentTarget && lastPointerDownTarget === event.currentTarget && typeof closeFn === 'function') {
@@ -201,6 +213,17 @@ const ALL_MODAL_IDS = [
     'env-modal',
     'system-modal'
 ];
+const FOCUS_MODAL_ORDER = [
+    'system-modal',
+    'pin-modal',
+    'env-modal',
+    'sound-modal',
+    'library-modal',
+    'backup-modal',
+    'donation-modal',
+    'login-modal',
+    'detail-modal'
+];
 
 function isAnyModalOpen() {
     return ALL_MODAL_IDS.some(id => {
@@ -209,9 +232,26 @@ function isAnyModalOpen() {
     });
 }
 
+function getTopOpenModal() {
+    for (const id of FOCUS_MODAL_ORDER) {
+        const el = document.getElementById(id);
+        if (el && (el.style.display === 'flex' || el.style.display === 'block')) return el;
+    }
+    return null;
+}
+
+function getModalFocusableElements(modalEl) {
+    if (!modalEl) return [];
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(modalEl.querySelectorAll(selector)).filter(el =>
+        el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+    );
+}
+
 function syncModalScrollLock() {
     if (isAnyModalOpen()) {
         if (!isBodyScrollLocked) {
+            lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
             document.documentElement.classList.add('no-scroll');
             document.body.classList.add('no-scroll');
@@ -225,6 +265,12 @@ function syncModalScrollLock() {
             document.body.style.top = '';
             isBodyScrollLocked = false;
             window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
+            try {
+                if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal) && typeof lastFocusedBeforeModal.focus === 'function') {
+                    lastFocusedBeforeModal.focus({ preventScroll: true });
+                }
+            } catch {}
+            lastFocusedBeforeModal = null;
         }
     }
 }
@@ -262,10 +308,13 @@ function updateBgmProgressUI() {
     const dur = audioEngine.duration;
     const cur = audioEngine.currentTime || 0;
     if (Number.isFinite(dur) && dur > 0) {
+        seek.disabled = false;
         seek.max = String(Math.floor(dur));
         seek.value = String(Math.floor(cur));
         timeLbl.innerText = `${formatAudioTime(cur)} / ${formatAudioTime(dur)}`;
     } else {
+        seek.disabled = true;
+        seek.value = '0';
         timeLbl.innerText = `${formatAudioTime(cur)} / --:--`;
     }
 }
@@ -314,7 +363,7 @@ function openSoundModal() {
                     </div>
                     <div id="bgm-track-name" style="font-size:0.75rem; color:#94a3b8; margin-bottom:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(trackTitle)}</div>
                     <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-                        <input type="range" id="bgm-seek-slider" aria-label="배경 음악 재생 위치" min="0" max="100" step="1" value="0" oninput="window.seekBgm(this.value)" style="flex:1; accent-color:#90e0ef; cursor:pointer;">
+                        <input type="range" id="bgm-seek-slider" aria-label="배경 음악 재생 위치" min="0" max="100" step="1" value="0" disabled oninput="window.seekBgm(this.value)" style="flex:1; accent-color:#90e0ef; cursor:pointer;">
                         <span id="bgm-time-label" style="font-size:0.72rem; color:#94a3b8; min-width:66px; text-align:right; font-variant-numeric:tabular-nums;">0:00 / --:--</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px;">
@@ -338,10 +387,9 @@ function openSoundModal() {
             </div>
         `;
         document.body.appendChild(modal);
-    } else {
-        syncAudioTriggerVisual();
-        updateBgmProgressUI();
     }
+    syncAudioTriggerVisual();
+    updateBgmProgressUI();
     modal.style.display = 'flex';
     syncModalScrollLock();
 }
@@ -373,20 +421,26 @@ window.setAsmrVolume = function(val) {
     if (lbl) lbl.innerText = Math.round(asmrVolume * 100) + '%';
 };
 
+let isAsmrPlayPending = false;
 function toggleAsmr() {
-    if (isAsmrPlaying) {
+    if (isAsmrPlaying || isAsmrPlayPending) {
+        isAsmrPlayPending = false;
         asmrEngine.pause();
         isAsmrPlaying = false;
         syncAudioTriggerVisual();
     } else {
         asmrEngine.volume = asmrVolume;
         asmrEngine.muted = (asmrVolume === 0);
+        isAsmrPlayPending = true;
         asmrEngine.play().then(() => {
+            isAsmrPlayPending = false;
             isAsmrPlaying = true;
             syncAudioTriggerVisual();
-        }).catch(() => {
+        }).catch((err) => {
+            isAsmrPlayPending = false;
             isAsmrPlaying = false;
             syncAudioTriggerVisual();
+            if (err && err.name === 'AbortError') return;
             showSystemAlert('파도 소리를 재생할 수 없습니다. 브라우저 소리 설정을 확인해 주세요.');
         });
     }
@@ -421,20 +475,26 @@ function initMusicPlayerEngine() {
     asmrEngine.addEventListener('pause', () => { isAsmrPlaying = false; syncAudioTriggerVisual(); });
 }
 
+let isBgmPlayPending = false;
 function togglePlayPause() {
-    if (isTrackPlaying) {
+    if (isTrackPlaying || isBgmPlayPending) {
+        isBgmPlayPending = false;
         audioEngine.pause();
         isTrackPlaying = false;
         syncAudioTriggerVisual();
     } else {
         audioEngine.volume = bgmVolume;
         audioEngine.muted = (bgmVolume === 0);
+        isBgmPlayPending = true;
         audioEngine.play().then(() => {
+            isBgmPlayPending = false;
             isTrackPlaying = true;
             syncAudioTriggerVisual();
-        }).catch(() => {
+        }).catch((err) => {
+            isBgmPlayPending = false;
             isTrackPlaying = false;
             syncAudioTriggerVisual();
+            if (err && err.name === 'AbortError') return;
             showSystemAlert('배경 음악을 재생할 수 없습니다. 브라우저 소리 설정을 확인해 주세요.');
         });
     }
@@ -498,6 +558,8 @@ window.setReaderFontSize = function(size) {
     const textElem = document.getElementById('detail-text');
     if (textElem) {
         textElem.className = 'reader-font-' + size;
+        updateDetailScrollProgress();
+        requestAnimationFrame(updateDetailScrollProgress);
     }
     syncReaderFontSizeButtons();
 };
@@ -611,6 +673,7 @@ function requestNotificationPermission(isUserInitiated = false) {
             return;
         }
         if (typeof firebase !== 'undefined' && firebase.messaging && 'serviceWorker' in navigator) {
+            bindForegroundFcmListener();
             const messaging = firebase.messaging();
             navigator.serviceWorker.ready.then((registration) => {
                 return messaging.getToken({
@@ -648,6 +711,25 @@ function requestNotificationPermission(isUserInitiated = false) {
         updateEnvNotiUI();
         if (isUserInitiated) showSystemAlert('알림 권한 확인 중 오류가 발생했습니다.');
     });
+}
+
+let fcmOnMessageBound = false;
+function bindForegroundFcmListener() {
+    if (fcmOnMessageBound) return;
+    if (typeof firebase === 'undefined' || !firebase.messaging) return;
+    try {
+        const isSupported = typeof firebase.messaging.isSupported === 'function' ? firebase.messaging.isSupported() : true;
+        if (!isSupported) return;
+        const messaging = firebase.messaging();
+        if (messaging && typeof messaging.onMessage === 'function') {
+            messaging.onMessage((payload) => {
+                const title = payload?.notification?.title || payload?.data?.title || NOTIFICATION_CONFIG.postTitle;
+                const body = payload?.notification?.body || payload?.data?.body || NOTIFICATION_CONFIG.postBody;
+                sendNotification(title, body);
+            });
+            fcmOnMessageBound = true;
+        }
+    } catch {}
 }
 
 window.enableVisitorNotifications = function() {
@@ -729,8 +811,7 @@ window.selectDisplayModeOption = function(mode, e) {
 
 window.selectAuthorFilterOption = function(val, labelText, e) {
     if (e) e.stopPropagation();
-    const selectElem = document.getElementById('author-filter');
-    if (selectElem) selectElem.value = val;
+    searchAuthor = val || 'all';
     const labelElem = document.getElementById('author-filter-label');
     if (labelElem) labelElem.innerText = labelText;
     const dropdown = document.getElementById('author-filter-dropdown');
@@ -864,11 +945,14 @@ function closeModal() { if (document.getElementById('login-modal')) { document.g
 function closeDetailModal() {
     currentDetailKey = null;
     currentDetailView = null;
+    document.title = DEFAULT_PAGE_TITLE;
     if (window.location.hash.startsWith('#post=')) {
         try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
     }
-    if (document.getElementById('detail-modal')) {
-        document.getElementById('detail-modal').style.display = 'none';
+    const detailModalEl = document.getElementById('detail-modal');
+    if (detailModalEl) {
+        delete detailModalEl.dataset.detailSig;
+        detailModalEl.style.display = 'none';
         syncModalScrollLock();
     }
 }
@@ -931,6 +1015,8 @@ if (typeof firebase !== 'undefined' && firebase.auth) {
             if (currentDetailView === 'horizons' || currentDetailView === 'letters') {
                 closeDetailModal();
             }
+            cancelEdit();
+            if (typeof window.closeBackupModal === 'function') window.closeBackupModal();
             updateUI();
             renderUI();
         }
@@ -996,6 +1082,7 @@ window.closePinModal = function() {
 
 window.login = function() {
     if (isLoggingIn) return;
+    if (typeof firebase === 'undefined' || !firebase.auth) return showSystemAlert('인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.');
     const idElem = document.getElementById('admin-id');
     const pwElem = document.getElementById('admin-pw');
     const submitBtn = document.getElementById('login-submit-btn');
@@ -1015,6 +1102,7 @@ window.login = function() {
 };
 
 window.logout = function() {
+    if (typeof firebase === 'undefined' || !firebase.auth) return showSystemAlert('인증 서버에 연결되어 있지 않습니다.');
     firebase.auth().signOut()
         .then(() => { cancelEdit(); showSystemAlert('로그아웃 되었습니다.'); })
         .catch(err => showSystemAlert('로그아웃 중 오류가 발생했습니다: ' + (err.message || err)));
@@ -1141,8 +1229,6 @@ window.resetAllFilters = function() {
     onlyBookmarkedFilter = false;
     currentPage = 1;
     syncSearchClearBtn();
-    const selectElem = document.getElementById('author-filter');
-    if (selectElem) selectElem.value = 'all';
     const labelElem = document.getElementById('author-filter-label');
     if (labelElem) labelElem.innerText = '전체 기록자 보기';
     const dropdown = document.getElementById('author-filter-dropdown');
@@ -1162,7 +1248,6 @@ window.handleSearch = function(immediate = false) {
     syncSearchClearBtn();
     const runSearch = () => {
         searchKeyword = document.getElementById('search-input') ? document.getElementById('search-input').value.trim() : '';
-        searchAuthor = document.getElementById('author-filter') ? document.getElementById('author-filter').value : 'all';
         currentPage = 1;
         renderUI();
     };
@@ -1196,17 +1281,22 @@ let initialHashHandled = false;
 function tryOpenHashPost() {
     if (initialHashHandled) return;
     if (window.location.hash && window.location.hash.startsWith('#post=')) {
-        const postId = decodeURIComponent(window.location.hash.slice('#post='.length));
-        const found = allPosts.find(p => p.id === postId);
+        const postId = safeDecodeURIComponent(window.location.hash.slice('#post='.length));
+        const found = postId ? allPosts.find(p => p.id === postId) : null;
         if (found) {
             initialHashHandled = true;
             openDetailModal(found.id, 'posts');
+        } else if (!postId || !isInitialPostLoad) {
+            initialHashHandled = true;
+            try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+            showSystemAlert('요청하신 기록을 찾을 수 없거나 삭제되었습니다.');
         }
     }
 }
 
 function listenPosts() {
     if (!database) {
+        if (initialLoadTimeoutId) { clearTimeout(initialLoadTimeoutId); initialLoadTimeoutId = null; }
         isInitialPostLoad = false;
         postLoadError = true;
         renderUI();
@@ -1215,6 +1305,7 @@ function listenPosts() {
     database.ref('posts').off();
     postLoadError = false;
     database.ref('posts').on('value', (snapshot) => {
+        if (initialLoadTimeoutId) { clearTimeout(initialLoadTimeoutId); initialLoadTimeoutId = null; }
         rawPostsSnapshot = snapshot.val(); allPosts = []; let currentIds = new Set();
         let hasNewPost = false, newPostAuthor = '';
         if (rawPostsSnapshot) {
@@ -1224,11 +1315,13 @@ function listenPosts() {
             });
             allPosts.sort((a, b) => (parseCustomDate(b.date) || 0) - (parseCustomDate(a.date) || 0) || b.id.localeCompare(a.id));
         }
-        if (hasNewPost && isAdmin && newPostAuthor !== loggedInUser) sendNotification(NOTIFICATION_CONFIG.postTitle, NOTIFICATION_CONFIG.postBody);
+        if (hasNewPost && (!isAdmin || newPostAuthor !== loggedInUser)) sendNotification(NOTIFICATION_CONFIG.postTitle, NOTIFICATION_CONFIG.postBody);
         knownPostIds = currentIds; isInitialPostLoad = false; postLoadError = false;
         if (currentView === 'posts') renderUI();
         tryOpenHashPost();
+        syncOpenDetailModalIfNeeded('posts');
     }, () => {
+        if (initialLoadTimeoutId) { clearTimeout(initialLoadTimeoutId); initialLoadTimeoutId = null; }
         isInitialPostLoad = false;
         postLoadError = true;
         if (currentView === 'posts') renderUI();
@@ -1251,6 +1344,7 @@ function listenHorizons() {
         if (hasNewHorizon && isAdmin && newHorizonAuthor !== loggedInUser) sendNotification("비밀 기록", "수평선 너머에 누군가 은밀한 기록을 남겼습니다.");
         knownHorizonIds = currentIds; isInitialHorizonLoad = false;
         if (currentView === 'horizons') renderUI();
+        syncOpenDetailModalIfNeeded('horizons');
     }, () => {
         isInitialHorizonLoad = false;
         if (currentView === 'horizons') renderUI();
@@ -1273,10 +1367,33 @@ function listenLetters() {
         if (hasNewLetter && isAdmin && newLetterAuthor !== loggedInUser) sendNotification(NOTIFICATION_CONFIG.letterTitle, NOTIFICATION_CONFIG.letterBody);
         knownLetterIds = currentIds; isInitialLetterLoad = false;
         if (currentView === 'letters') renderUI();
+        syncOpenDetailModalIfNeeded('letters');
     }, () => {
         isInitialLetterLoad = false;
         if (currentView === 'letters') renderUI();
     });
+}
+
+function syncOpenDetailModalIfNeeded(viewType) {
+    if (!currentDetailKey || currentDetailView !== viewType) return;
+    const modal = document.getElementById('detail-modal');
+    if (!modal || (modal.style.display !== 'flex' && modal.style.display !== 'block')) return;
+    const sourceList = viewType === 'posts' ? allPosts : (viewType === 'horizons' ? allHorizons : allLetters);
+    const updated = sourceList.find(p => p.id === currentDetailKey);
+    if (!updated) {
+        closeDetailModal();
+        showSystemAlert('열람 중이던 기록이 삭제되어 목록으로 돌아갑니다.');
+        return;
+    }
+    const nextSig = `${String(updated.title || '제목 없음')}\u0000${String(updated.content || '')}\u0000${updated.editedDate || ''}`;
+    if (modal.dataset.detailSig === nextSig) return;
+    const textElem = document.getElementById('detail-text');
+    const prevScrollTop = textElem ? textElem.scrollTop : 0;
+    openDetailModal(currentDetailKey, viewType);
+    if (textElem) {
+        textElem.scrollTop = prevScrollTop;
+        requestAnimationFrame(updateDetailScrollProgress);
+    }
 }
 
 function scrollToPosts() {
@@ -1581,10 +1698,24 @@ function renderUI(isAppend = false) {
     }
 }
 
+let initialLoadTimeoutId = null;
+function scheduleInitialLoadTimeout() {
+    if (initialLoadTimeoutId) clearTimeout(initialLoadTimeoutId);
+    initialLoadTimeoutId = setTimeout(() => {
+        initialLoadTimeoutId = null;
+        if (isInitialPostLoad && !postLoadError) {
+            isInitialPostLoad = false;
+            postLoadError = true;
+            if (currentView === 'posts') renderUI();
+        }
+    }, 12000);
+}
+
 window.retryLoadArchive = function() {
     isInitialPostLoad = true;
     postLoadError = false;
     renderUI();
+    scheduleInitialLoadTimeout();
     listenPosts();
 };
 
@@ -1621,6 +1752,9 @@ function openDetailModal(key, overrideView) {
 
     const safeTitle = String(item.title || '제목 없음');
     const safeContent = String(item.content || '');
+    document.title = `${safeTitle} — ${DEFAULT_PAGE_TITLE}`;
+    const detailModalEl = document.getElementById('detail-modal');
+    if (detailModalEl) detailModalEl.dataset.detailSig = `${safeTitle}\u0000${safeContent}\u0000${item.editedDate || ''}`;
     const stats = MUtils.countTextStats ? MUtils.countTextStats(safeContent) : { withSpaces: safeContent.length, readingMinutes: 1 };
 
     if (document.getElementById('detail-title')) {
@@ -1641,7 +1775,6 @@ function openDetailModal(key, overrideView) {
         textElem.className = 'reader-font-' + readerFontSize;
         textElem.scrollTop = 0;
         syncReaderFontSizeButtons();
-        requestAnimationFrame(updateDetailScrollProgress);
     }
 
     const shareBtn = document.getElementById('detail-share-btn');
@@ -1656,9 +1789,11 @@ function openDetailModal(key, overrideView) {
 
     renderDetailNavBar();
 
-    if (document.getElementById('detail-modal')) {
-        document.getElementById('detail-modal').style.display = 'flex';
+    if (detailModalEl) {
+        detailModalEl.style.display = 'flex';
         syncModalScrollLock();
+        updateDetailScrollProgress();
+        requestAnimationFrame(updateDetailScrollProgress);
     }
 }
 window.openDetailModal = openDetailModal;
@@ -1762,6 +1897,7 @@ function savePost() {
     if (editTargetKey) {
         // 기존 작성일시(date)와 원래 작성자(author)를 보존하고 제목/내용/수정일시만 갱신
         database.ref(targetNode + '/' + editTargetKey).update({ title, content, editedDate: date }).then(() => {
+            isEditDirty = false;
             showSystemAlert('기록이 수정되었습니다.');
             cancelEdit();
             window.executeCloudBackupEngine(true).catch(() => {});
@@ -1862,6 +1998,7 @@ function prepareEdit(key) {
     const post = targetArray.find(p => p.id === key); if (!post) return;
     closeDetailModal();
     editTargetKey = key;
+    isEditDirty = false;
     if (document.getElementById('write-title')) document.getElementById('write-title').innerText = currentView === 'horizons' ? "비밀 기록 수정하기" : "기록 수정하기";
     if (document.getElementById('post-title')) document.getElementById('post-title').value = post.title || '';
     if (document.getElementById('post-content')) document.getElementById('post-content').value = post.content || '';
@@ -1877,6 +2014,7 @@ window.prepareEdit = prepareEdit;
 
 function cancelEdit() {
     editTargetKey = null;
+    isEditDirty = false;
     if (document.getElementById('write-title')) document.getElementById('write-title').innerText = currentView === 'horizons' ? "수평선 너머에 비밀 기록하기" : "새로운 기록 남기기";
     // 수정 취소 시 기존에 작성 중이던 임시저장 초안을 삭제하지 않고 복원
     const savedTitle = safeStorageGet('draft_post-title', '');
@@ -2081,11 +2219,19 @@ window.executeCloudBackupEngine = function(isAutomatic = true) {
     });
 };
 
+let isManualBackupRunning = false;
 window.triggerManualBackup = function() {
-    if (!isAdmin || !database) return;
+    if (!isAdmin || !database || isManualBackupRunning) return;
+    isManualBackupRunning = true;
+    const backupBtn = document.querySelector('[onclick*="triggerManualBackup"]');
+    if (backupBtn) backupBtn.disabled = true;
     window.executeCloudBackupEngine(false)
         .then(() => showSystemAlert("현재 바다 상태 스냅샷 수동 저장이 완료되었습니다."))
-        .catch(err => showSystemAlert("수동 백업 실패: " + (err.message || err)));
+        .catch(err => showSystemAlert("수동 백업 실패: " + (err.message || err)))
+        .finally(() => {
+            isManualBackupRunning = false;
+            if (backupBtn) backupBtn.disabled = false;
+        });
 };
 
 function cleanExpiredBackupsTimeline() {
@@ -2131,7 +2277,7 @@ window.selectBackupsByPeriod = function(days) {
     let selectedCount = 0;
     checkboxes.forEach(cb => {
         const ts = parseInt(cb.getAttribute('data-timestamp'), 10);
-        if (days === 'all' || ts < threshold) { cb.checked = true; selectedCount++; }
+        if (days === 'all' || (Number.isFinite(ts) && ts > 0 && ts < threshold)) { cb.checked = true; selectedCount++; }
         else { cb.checked = false; }
     });
     if (selectAllCb) selectAllCb.checked = (selectedCount === checkboxes.length && checkboxes.length > 0);
@@ -2164,6 +2310,8 @@ function loadBackupTimelineList() {
     if (!container || !database) return;
     container.innerHTML = '';
     if (document.getElementById('backup-select-all')) document.getElementById('backup-select-all').checked = false;
+    const periodSelect = document.getElementById('backup-period-select');
+    if (periodSelect) periodSelect.value = '';
     if (loadingMsg) loadingMsg.style.display = 'block';
     const expirationThreshold = Date.now() - CONTEXT_RETENTION_PERIOD;
     database.ref('backupMeta').once('value').then((snapshot) => {
@@ -2419,11 +2567,24 @@ window.restoreFromTargetBackupPoint = function(key) {
 function applyTimeBasedThemeEngine() {
     const hour = new Date().getHours();
     const mode = MUtils.resolveTimeThemeMode ? MUtils.resolveTimeThemeMode(window.manualTimeOverride, hour) : (window.manualTimeOverride || 'night');
-    let bgStyle = "", themeText = "";
-    if (mode === 'morning') { bgStyle = "linear-gradient(135deg, #061121 0%, #153b50 50%, #00b4d8 100%)"; themeText = "🌅 아침의 바다"; }
-    else if (mode === 'day') { bgStyle = "linear-gradient(135deg, #000428 0%, #004e92 60%, #90e0ef 100%)"; themeText = "☀️ 낮의 바다"; }
-    else if (mode === 'evening') { bgStyle = "linear-gradient(135deg, #0b0f19 0%, #4a192c 50%, #f7a37f 100%)"; themeText = "🌇 저녁의 바다"; }
-    else { bgStyle = "linear-gradient(135deg, #02050d 0%, #09132b 60%, #1e1b4b 100%)"; themeText = "🌌 밤의 바다"; }
+    let bgStyle = "", themeText = "", themeColorHex = "#061630";
+    if (mode === 'morning') {
+        bgStyle = "linear-gradient(135deg, #061121 0%, #153b50 50%, #00b4d8 100%)";
+        themeText = "🌅 아침의 바다";
+        themeColorHex = "#0a2538";
+    } else if (mode === 'day') {
+        bgStyle = "linear-gradient(135deg, #000428 0%, #004e92 60%, #90e0ef 100%)";
+        themeText = "☀️ 낮의 바다";
+        themeColorHex = "#002c5c";
+    } else if (mode === 'evening') {
+        bgStyle = "linear-gradient(135deg, #0b0f19 0%, #4a192c 50%, #f7a37f 100%)";
+        themeText = "🌇 저녁의 바다";
+        themeColorHex = "#291223";
+    } else {
+        bgStyle = "linear-gradient(135deg, #02050d 0%, #09132b 60%, #1e1b4b 100%)";
+        themeText = "🌌 밤의 바다";
+        themeColorHex = "#061630";
+    }
 
     let oceanBg = document.getElementById('ocean-bg-layer');
     if (!oceanBg && document.body) {
@@ -2434,6 +2595,9 @@ function applyTimeBasedThemeEngine() {
         document.body.insertBefore(oceanBg, document.body.firstChild);
     }
     if (oceanBg) oceanBg.style.background = bgStyle;
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', themeColorHex);
 
     let tElem = document.getElementById('theme-widget');
     if (!tElem && document.body) {
@@ -2471,7 +2635,7 @@ function applyManualWeatherEffect(type) {
 
 let isWeatherFetching = false;
 
-function syncWeatherAndWidget() {
+function syncWeatherAndWidget(forceRefresh = false) {
     let wElem = document.getElementById('weather-widget');
     if (!wElem && document.body) {
         wElem = document.createElement('button');
@@ -2485,7 +2649,7 @@ function syncWeatherAndWidget() {
     if (window.manualWeatherOverride && window.manualWeatherOverride !== 'auto') { applyManualWeatherEffect(window.manualWeatherOverride); return; }
 
     const CACHE_KEY = 'weather_cache_payload_v5';
-    const cachedRaw = safeStorageGet(CACHE_KEY);
+    const cachedRaw = !forceRefresh ? safeStorageGet(CACHE_KEY) : null;
     if (cachedRaw) {
         try {
             const cached = JSON.parse(cachedRaw);
@@ -2502,7 +2666,12 @@ function syncWeatherAndWidget() {
 
     const defaultLat = 35.1796, defaultLon = 129.0756;
     function fetchWeatherData(lat, lon) {
-        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto&_=${Date.now()}`, { cache: "no-store" })
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const abortTimer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+        fetch(
+            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto&_=${Date.now()}`,
+            { cache: "no-store", signal: controller ? controller.signal : undefined }
+        )
         .then(res => {
             if (!res.ok) throw new Error('Weather API error');
             return res.json();
@@ -2521,11 +2690,42 @@ function syncWeatherAndWidget() {
             if (wElem) wElem.innerText = "🌊 고요한 바다";
             applyManualWeatherEffect('clear');
         }).finally(() => {
+            if (abortTimer) clearTimeout(abortTimer);
             isWeatherFetching = false;
         });
     }
     if (!navigator.geolocation) { fetchWeatherData(defaultLat, defaultLon); return; }
-    navigator.geolocation.getCurrentPosition(pos => fetchWeatherData(pos.coords.latitude, pos.coords.longitude), () => fetchWeatherData(defaultLat, defaultLon), { timeout: 6000 });
+
+    let geoSettled = false;
+    const geoFallbackTimer = setTimeout(() => {
+        if (!geoSettled) {
+            geoSettled = true;
+            fetchWeatherData(defaultLat, defaultLon);
+        }
+    }, 7000);
+    try {
+        navigator.geolocation.getCurrentPosition(
+            pos => {
+                if (geoSettled) return;
+                geoSettled = true;
+                clearTimeout(geoFallbackTimer);
+                fetchWeatherData(pos.coords.latitude, pos.coords.longitude);
+            },
+            () => {
+                if (geoSettled) return;
+                geoSettled = true;
+                clearTimeout(geoFallbackTimer);
+                fetchWeatherData(defaultLat, defaultLon);
+            },
+            { timeout: 6000 }
+        );
+    } catch {
+        if (!geoSettled) {
+            geoSettled = true;
+            clearTimeout(geoFallbackTimer);
+            fetchWeatherData(defaultLat, defaultLon);
+        }
+    }
 }
 
 window.injectTimeGearButton = function() {
@@ -2538,6 +2738,23 @@ window.injectTimeGearButton = function() {
     btn.setAttribute('aria-label', '서재 환경 설정 열기');
     btn.onclick = window.openEnvironmentSettingsModal;
     document.body.appendChild(btn);
+};
+
+let pendingEnvTime = window.manualTimeOverride || 'auto';
+let pendingEnvWeather = window.manualWeatherOverride || 'auto';
+
+const ENV_TIME_LABELS = {
+    auto: '⏱️ 자동 (실시간 동기화)',
+    morning: '🌅 아침 (물안개 청록)',
+    day: '☀️ 낮 (스카이 블루)',
+    evening: '🌇 저녁 (코랄빛 노을)',
+    night: '🌌 밤 (오로라 심해)'
+};
+const ENV_WEATHER_LABELS = {
+    auto: '📍 자동 (현재 위치 기반)',
+    clear: '☀️ 맑음 (평온한 바다)',
+    rain: '🌧️ 비 (비 내리는 바다)',
+    snow: '❄️ 눈 (눈 내리는 바다)'
 };
 
 window.openEnvironmentSettingsModal = function() {
@@ -2558,14 +2775,7 @@ window.openEnvironmentSettingsModal = function() {
             <div class="modal-content" onclick="event.stopPropagation(); window.closeAllCustomDropdowns();" style="max-width:350px;">
                 <h3 style="background:linear-gradient(135deg, #fff, #90e0ef); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:20px; font-size:1.3rem;">⚙️ 서재 환경 조작</h3>
                 <div class="env-panel-area" style="position:relative; z-index:20;">
-                    <label class="env-label" style="color:#90e0ef;">🌅 시간대 배경</label>
-                    <select id="time-select" style="display:none !important;">
-                        <option value="auto">⏱️ 자동 (실시간 동기화)</option>
-                        <option value="morning">🌅 아침 (물안개 청록)</option>
-                        <option value="day">☀️ 낮 (스카이 블루)</option>
-                        <option value="evening">🌇 저녁 (코랄빛 노을)</option>
-                        <option value="night">🌌 밤 (오로라 심해)</option>
-                    </select>
+                    <span class="env-label" style="color:#90e0ef;">🌅 시간대 배경</span>
                     <div class="custom-dropdown env-custom-dropdown" id="time-select-dropdown" style="width:100%;">
                         <button type="button" class="custom-dropdown-trigger env-dropdown-trigger time-theme-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="window.toggleCustomDropdown('time-select-dropdown', event)">
                             <span class="custom-dropdown-arrow" aria-hidden="true">
@@ -2586,13 +2796,7 @@ window.openEnvironmentSettingsModal = function() {
                     </div>
                 </div>
                 <div class="env-panel-area" style="position:relative; z-index:10;">
-                    <label class="env-label" style="color:#f7a37f;">⛅ 날씨 효과</label>
-                    <select id="weather-select" style="display:none !important;">
-                        <option value="auto">📍 자동 (현재 위치 기반)</option>
-                        <option value="clear">☀️ 맑음 (평온한 바다)</option>
-                        <option value="rain">🌧️ 비 (비 내리는 바다)</option>
-                        <option value="snow">❄️ 눈 (눈 내리는 바다)</option>
-                    </select>
+                    <span class="env-label" style="color:#f7a37f;">⛅ 날씨 효과</span>
                     <div class="custom-dropdown env-custom-dropdown" id="weather-select-dropdown" style="width:100%;">
                         <button type="button" class="custom-dropdown-trigger env-dropdown-trigger weather-theme-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="window.toggleCustomDropdown('weather-select-dropdown', event)">
                             <span class="custom-dropdown-arrow" style="color:#f7a37f;" aria-hidden="true">
@@ -2612,7 +2816,7 @@ window.openEnvironmentSettingsModal = function() {
                     </div>
                 </div>
                 <div class="env-panel-area" style="margin-bottom:22px;">
-                    <label class="env-label" style="color:#a7f3d0;">🔔 새 글 푸시 알림</label>
+                    <span class="env-label" style="color:#a7f3d0;">🔔 새 글 푸시 알림</span>
                     <div class="env-noti-row">
                         <span id="env-noti-status" class="env-noti-status">알림 권한 확인 중...</span>
                         <button type="button" id="env-noti-btn" class="env-noti-btn" onclick="window.enableVisitorNotifications()">알림 켜기</button>
@@ -2626,30 +2830,27 @@ window.openEnvironmentSettingsModal = function() {
         `;
         document.body.appendChild(modal);
     }
-    const timeVal = window.manualTimeOverride || 'auto';
-    const weatherVal = window.manualWeatherOverride || 'auto';
-    const timeSelect = document.getElementById('time-select');
-    const weatherSelect = document.getElementById('weather-select');
-    if (timeSelect) {
-        timeSelect.value = timeVal;
-        const opt = timeSelect.querySelector(`option[value="${timeVal}"]`);
-        if (opt && document.getElementById('time-select-label')) document.getElementById('time-select-label').innerText = opt.text;
-        document.querySelectorAll('#time-select-dropdown .custom-dropdown-item').forEach(el => {
-            const sel = el.getAttribute('data-val') === timeVal;
-            el.classList.toggle('selected', sel);
-            el.setAttribute('aria-selected', String(sel));
-        });
+    pendingEnvTime = ENV_TIME_LABELS[window.manualTimeOverride] ? window.manualTimeOverride : 'auto';
+    pendingEnvWeather = ENV_WEATHER_LABELS[window.manualWeatherOverride] ? window.manualWeatherOverride : 'auto';
+
+    if (document.getElementById('time-select-label')) {
+        document.getElementById('time-select-label').innerText = ENV_TIME_LABELS[pendingEnvTime];
     }
-    if (weatherSelect) {
-        weatherSelect.value = weatherVal;
-        const opt = weatherSelect.querySelector(`option[value="${weatherVal}"]`);
-        if (opt && document.getElementById('weather-select-label')) document.getElementById('weather-select-label').innerText = opt.text;
-        document.querySelectorAll('#weather-select-dropdown .custom-dropdown-item').forEach(el => {
-            const sel = el.getAttribute('data-val') === weatherVal;
-            el.classList.toggle('selected', sel);
-            el.setAttribute('aria-selected', String(sel));
-        });
+    document.querySelectorAll('#time-select-dropdown .custom-dropdown-item').forEach(el => {
+        const sel = el.getAttribute('data-val') === pendingEnvTime;
+        el.classList.toggle('selected', sel);
+        el.setAttribute('aria-selected', String(sel));
+    });
+
+    if (document.getElementById('weather-select-label')) {
+        document.getElementById('weather-select-label').innerText = ENV_WEATHER_LABELS[pendingEnvWeather];
     }
+    document.querySelectorAll('#weather-select-dropdown .custom-dropdown-item').forEach(el => {
+        const sel = el.getAttribute('data-val') === pendingEnvWeather;
+        el.classList.toggle('selected', sel);
+        el.setAttribute('aria-selected', String(sel));
+    });
+
     updateEnvNotiUI();
     modal.style.display = 'flex';
     syncModalScrollLock();
@@ -2657,8 +2858,8 @@ window.openEnvironmentSettingsModal = function() {
 
 window.selectEnvOption = function(selectId, val, labelText, e) {
     if (e) e.stopPropagation();
-    const sel = document.getElementById(selectId);
-    if (sel) sel.value = val;
+    if (selectId === 'time-select') pendingEnvTime = val;
+    else if (selectId === 'weather-select') pendingEnvWeather = val;
     const lbl = document.getElementById(selectId + '-label');
     if (lbl) lbl.innerText = labelText;
     const dd = document.getElementById(selectId + '-dropdown');
@@ -2673,12 +2874,12 @@ window.selectEnvOption = function(selectId, val, labelText, e) {
 };
 
 window.applyEnvironmentSettings = function() {
-    window.manualTimeOverride = document.getElementById('time-select').value;
-    window.manualWeatherOverride = document.getElementById('weather-select').value;
+    window.manualTimeOverride = pendingEnvTime || 'auto';
+    window.manualWeatherOverride = pendingEnvWeather || 'auto';
     safeStorageSet('env_time_override', window.manualTimeOverride);
     safeStorageSet('env_weather_override', window.manualWeatherOverride);
     applyTimeBasedThemeEngine();
-    syncWeatherAndWidget();
+    syncWeatherAndWidget(window.manualWeatherOverride === 'auto');
     closeAllCustomDropdowns();
     document.getElementById('env-modal').style.display = 'none';
     syncModalScrollLock();
@@ -2729,12 +2930,22 @@ if ('serviceWorker' in navigator) {
 window.addEventListener('hashchange', () => {
     const hash = window.location.hash || '';
     if (hash.startsWith('#post=')) {
-        const targetId = decodeURIComponent(hash.slice('#post='.length));
+        const targetId = safeDecodeURIComponent(hash.slice('#post='.length));
         if (targetId && targetId !== currentDetailKey && allPosts.some(p => p.id === targetId)) {
             openDetailModal(targetId, 'posts');
+        } else if (!targetId || (!isInitialPostLoad && !allPosts.some(p => p.id === targetId))) {
+            try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+            showSystemAlert('요청하신 기록을 찾을 수 없거나 삭제되었습니다.');
         }
     } else if (currentDetailKey) {
         closeDetailModal();
+    }
+});
+
+window.addEventListener('beforeunload', (e) => {
+    if (editTargetKey && isEditDirty) {
+        e.preventDefault();
+        e.returnValue = '';
     }
 });
 
@@ -2757,18 +2968,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     renderUI();
     listenPosts();
+    bindForegroundFcmListener();
     initMusicPlayerEngine();
     syncReaderFontSizeButtons();
     syncSearchClearBtn();
-
-    // 초기 Firebase 연결 지연 시 무한 스켈레톤 방지 타임아웃
-    setTimeout(() => {
-        if (isInitialPostLoad) {
-            isInitialPostLoad = false;
-            if (allPosts.length === 0) postLoadError = true;
-            if (currentView === 'posts') renderUI();
-        }
-    }, 8000);
+    scheduleInitialLoadTimeout();
 
     // 독서 뷰어 스크롤 진행률 및 모바일 좌우 스와이프 이전/다음 글 이동
     const detailTextEl = document.getElementById('detail-text');
@@ -2777,15 +2981,27 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     const detailModalEl = document.getElementById('detail-modal');
     if (detailModalEl) {
-        let swipeStartX = 0, swipeStartY = 0;
+        let swipeStartX = 0, swipeStartY = 0, swipeActive = false;
         detailModalEl.addEventListener('touchstart', (ev) => {
             if (ev.touches && ev.touches.length === 1) {
+                swipeActive = true;
                 swipeStartX = ev.touches[0].clientX;
                 swipeStartY = ev.touches[0].clientY;
+            } else {
+                swipeActive = false;
             }
         }, { passive: true });
+        detailModalEl.addEventListener('touchcancel', () => {
+            swipeActive = false;
+        }, { passive: true });
         detailModalEl.addEventListener('touchend', (ev) => {
-            if (!currentDetailKey || !ev.changedTouches || ev.changedTouches.length !== 1) return;
+            if (!swipeActive || !currentDetailKey || !ev.changedTouches || ev.changedTouches.length !== 1 || (ev.touches && ev.touches.length > 0)) {
+                swipeActive = false;
+                return;
+            }
+            swipeActive = false;
+            const selectedText = window.getSelection ? window.getSelection().toString() : '';
+            if (selectedText) return;
             const dx = ev.changedTouches[0].clientX - swipeStartX;
             const dy = ev.changedTouches[0].clientY - swipeStartY;
             if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) {
@@ -2803,6 +3019,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const settings = snap.val() || {};
             isRestMode = settings.restMode || false;
             updateUI();
+            const adminSettingsEl = document.getElementById('admin-settings-container');
+            if (isAdmin && adminSettingsEl && adminSettingsEl.style.display === 'block') {
+                renderAdminSettings();
+            }
         });
     }
 
@@ -2933,7 +3153,9 @@ document.addEventListener('wheel', function(e) {
 // 수면 파문 효과 (드래그/배경 클릭 판별용 타겟 추적은 reduced-motion 여부와 무관하게 항상 기록)
 document.addEventListener('pointerdown', function(e) {
     lastPointerDownTarget = e.target;
+    if (isAnyModalOpen()) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.querySelectorAll('.water-ripple').length >= 5) return;
     const ripple = document.createElement('div');
     ripple.className = 'water-ripple';
     ripple.setAttribute('aria-hidden', 'true');
@@ -3059,6 +3281,28 @@ document.addEventListener('keydown', function(e) {
             e.preventDefault();
             closeDetailModal();
             return;
+        }
+        return;
+    }
+
+    if (e.key === 'Tab' && isAnyModalOpen()) {
+        const topModal = getTopOpenModal();
+        const focusables = getModalFocusableElements(topModal);
+        if (focusables.length === 0) {
+            e.preventDefault();
+            return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!topModal.contains(document.activeElement)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
         }
         return;
     }

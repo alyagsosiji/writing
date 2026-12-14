@@ -22,6 +22,7 @@ const MIME_TYPES = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8'
 };
 
@@ -33,7 +34,10 @@ const server = http.createServer((req, res) => {
   }
 
   let pathname;
+  let decodedRawPath;
   try {
+    const rawPath = req.url.split(/[?#]/)[0];
+    decodedRawPath = decodeURIComponent(rawPath);
     const parsed = new URL(req.url, `http://localhost:${PORT}`);
     pathname = decodeURIComponent(parsed.pathname);
   } catch {
@@ -42,12 +46,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (/(^|[/\\])\.\.([/\\]|$)/.test(decodedRawPath)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
   if (pathname === '/') pathname = '/index.html';
 
-  const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
-  const filePath = path.join(__dirname, safePath);
+  const relPath = pathname.replace(/^[/\\]+/, '');
+  if (/(^|[/\\])\.(?!well-known([/\\]|$))/.test(relPath)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
 
-  if (!filePath.startsWith(__dirname)) {
+  const filePath = path.resolve(__dirname, relPath);
+  if (filePath !== __dirname && !filePath.startsWith(__dirname + path.sep)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
@@ -66,9 +81,13 @@ const server = http.createServer((req, res) => {
 
     if (range) {
       const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
-      if (Number.isNaN(start) || start >= stats.size || end >= stats.size) {
+      const start = parts.length === 2 && parts[0] === ''
+        ? Math.max(0, stats.size - parseInt(parts[1], 10))
+        : parseInt(parts[0], 10);
+      const end = parts.length === 2 && parts[0] !== '' && parts[1]
+        ? parseInt(parts[1], 10)
+        : stats.size - 1;
+      if (parts.length !== 2 || Number.isNaN(start) || Number.isNaN(end) || start < 0 || end < start || start >= stats.size || end >= stats.size) {
         res.writeHead(416, { 'Content-Range': `bytes */${stats.size}` });
         res.end();
         return;

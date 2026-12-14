@@ -30,8 +30,8 @@ input, textarea, select, option {
 }
 
 @media print {
-    body > * { display: none !important; }
-    body::after {
+    body:not(.admin-logged-in) > * { display: none !important; }
+    body:not(.admin-logged-in)::after {
         content: "🌊 서재의 기록은 눈과 마음으로만 담아주세요. (무단 복제 및 인쇄 금지)";
         display: block !important;
         padding: 120px 24px;
@@ -39,6 +39,34 @@ input, textarea, select, option {
         font-size: 18px;
         color: #0f172a;
     }
+    body.admin-logged-in .mini-audio-player,
+    body.admin-logged-in .mini-backup-manager,
+    body.admin-logged-in .mini-library-btn,
+    body.admin-logged-in #random-memory-btn,
+    body.admin-logged-in #time-gear-btn,
+    body.admin-logged-in #ocean-top-btn,
+    body.admin-logged-in #theme-widget,
+    body.admin-logged-in #weather-widget,
+    body.admin-logged-in .ocean-background,
+    body.admin-logged-in #ocean-bg-layer,
+    body.admin-logged-in .weather-overlay {
+        display: none !important;
+    }
+}
+
+.noscript-banner {
+    position: relative;
+    z-index: 1000;
+    margin: 24px auto;
+    max-width: 520px;
+    padding: 18px 22px;
+    border-radius: 14px;
+    background: rgba(8, 22, 46, 0.92);
+    border: 1px solid rgba(144, 224, 239, 0.35);
+    color: #e2e8f0;
+    font-size: 0.92rem;
+    text-align: center;
+    line-height: 1.6;
 }
 
 button, .mgmt-btn, .tab-btn {
@@ -109,7 +137,7 @@ body {
 @keyframes waveSwellReverse { 0% { transform: translate3d(1.5%, -0.5%, 0) rotate(1deg) scaleY(1.04); } 100% { transform: translate3d(-1.5%, 0.5%, 0) rotate(-1deg) scaleY(0.96); } }
 @keyframes wavePulse { 0% { opacity: 0.3; transform: translate3d(0, 0.5%, 0) scale(0.97); } 100% { opacity: 0.7; transform: translate3d(0, -0.5%, 0) scale(1.03); } }
 
-/* 🎵 하단 플로팅 컴포넌트 (모바일 겹침 및 호버 통일 완료) */
+/* 🎵 하단 플로팅 컴포넌트 (모바일 겹침·안전영역 및 호버 통일 완료) */
 .mini-audio-player, .mini-backup-manager, .mini-library-btn {
     position: fixed; z-index: 900;
     padding: 10px 18px; border-radius: 30px;
@@ -123,7 +151,7 @@ body {
     pointer-events: none !important;
 }
 .mini-audio-player {
-    bottom: 30px; right: 30px; border: 1px solid rgba(144, 224, 239, 0.25);
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px)); right: 30px; border: 1px solid rgba(144, 224, 239, 0.25);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4) !important;
 }
 .mini-audio-player.asmr-active {
@@ -139,7 +167,7 @@ body {
 }
 
 .mini-backup-manager {
-    bottom: 30px; left: 30px; border: 1px solid rgba(247, 163, 127, 0.3);
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px)); left: 30px; border: 1px solid rgba(247, 163, 127, 0.3);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4) !important;
 }
 .mini-backup-manager:hover {
@@ -149,7 +177,7 @@ body {
 }
 
 .mini-library-btn {
-    bottom: 30px; left: 0; right: 0; margin: 0 auto; width: max-content;
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; margin: 0 auto; width: max-content;
     padding: 10px 22px; border: 1px solid rgba(144, 224, 239, 0.3);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4) !important;
 }
@@ -182,20 +210,20 @@ body {
     will-change: auto !important;
 }
 #random-memory-btn {
-    bottom: 30px; left: 30px;
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px)); left: 30px;
     width: 72px; height: 56px; border-radius: 30px; font-size: 24px;
 }
 body.admin-logged-in #random-memory-btn {
-    bottom: 102px; left: 38px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px;
+    bottom: calc(102px + env(safe-area-inset-bottom, 0px)); left: 38px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px;
 }
 #time-gear-btn {
-    bottom: 102px; right: 38px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px;
+    bottom: calc(102px + env(safe-area-inset-bottom, 0px)); right: 38px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px;
 }
 #ocean-top-btn {
-    bottom: 102px; left: 38px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px;
+    bottom: calc(102px + env(safe-area-inset-bottom, 0px)); left: 38px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px;
     opacity: 0; pointer-events: none !important;
 }
-body.admin-logged-in #ocean-top-btn { bottom: 156px; left: 38px; }
+body.admin-logged-in #ocean-top-btn { bottom: calc(156px + env(safe-area-inset-bottom, 0px)); left: 38px; }
 #ocean-top-btn.show { opacity: 0.95; pointer-events: auto !important; }
 #random-memory-btn:hover, #time-gear-btn:hover, #ocean-top-btn.show:hover {
     transform: none !important;
@@ -204,31 +232,31 @@ body.admin-logged-in #ocean-top-btn { bottom: 156px; left: 38px; }
 }
 
 @media (max-width: 768px) {
-    .mini-audio-player { bottom: 20px; right: 16px; padding: 8px 14px; }
+    .mini-audio-player { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: 16px; padding: 8px 14px; }
     .vinyl-disc { width: 32px; height: 32px; }
-    .mini-backup-manager { bottom: 20px; left: 16px; padding: 8px 14px; }
+    .mini-backup-manager { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 16px; padding: 8px 14px; }
     .backup-core-icon { width: 32px; height: 32px; }
-    .mini-library-btn { bottom: 20px; padding: 8px 16px; left: 0; right: 0; margin: 0 auto; width: max-content; }
+    .mini-library-btn { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); padding: 8px 16px; left: 0; right: 0; margin: 0 auto; width: max-content; }
     .library-core-icon { width: 30px; height: 30px; font-size: 1rem; }
 
     #random-memory-btn {
-        bottom: 20px !important; left: 16px !important;
+        bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; left: 16px !important;
         width: 60px !important; height: 48px !important; border-radius: 30px !important; font-size: 20px !important;
     }
     body.admin-logged-in #random-memory-btn {
-        bottom: 80px !important; left: 22px !important;
+        bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; left: 22px !important;
         width: 38px !important; height: 38px !important; border-radius: 50% !important; font-size: 16px !important;
     }
     #time-gear-btn {
-        bottom: 80px !important; right: 22px !important;
+        bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; right: 22px !important;
         width: 38px !important; height: 38px !important; font-size: 16px !important;
     }
     #ocean-top-btn {
-        bottom: 80px !important; left: 22px !important;
+        bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; left: 22px !important;
         width: 38px !important; height: 38px !important; border-radius: 50% !important; font-size: 16px !important;
     }
     body.admin-logged-in #ocean-top-btn {
-        bottom: 128px !important; left: 22px !important;
+        bottom: calc(128px + env(safe-area-inset-bottom, 0px)) !important; left: 22px !important;
     }
 }
 
@@ -246,7 +274,7 @@ body.admin-logged-in #ocean-top-btn { bottom: 156px; left: 38px; }
 #loading-screen p { color: #00b4d8; letter-spacing: 2px; font-size: 0.85rem; }
 
 /* 🏛️ 메인 레이아웃 & 스크롤 방향 감지 헤더 인터랙션 */
-#app { position: relative; z-index: 1; isolation: isolate; max-width: 960px; margin: 0 auto; padding: 65px 20px 30px 20px; }
+#app { position: relative; z-index: 1; isolation: isolate; max-width: 960px; margin: 0 auto; padding: calc(65px + env(safe-area-inset-top, 0px)) 20px 30px 20px; }
 header {
     position: relative;
     top: 0;
@@ -739,6 +767,7 @@ button:active {
 .editor-header-row {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;
 }
+#write-section h2, #letter-section h2,
 #write-section h3, #letter-section h3 { color: #00b4d8; font-weight: 500; font-size: 1.05rem; margin: 0; }
 .draft-status-wrap { display: flex; align-items: center; gap: 10px; }
 .draft-status-badge { font-size: 0.78rem; color: #6ee7b7; }
@@ -759,6 +788,7 @@ button:active {
 .char-counter.char-over { color: #fca5a5; font-weight: 600; }
 .write-buttons { display: flex; gap: 10px; justify-content: flex-end; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
+#bgm-seek-slider:disabled { opacity: 0.4; cursor: not-allowed; }
 
 input[type="text"], input[type="password"], textarea {
     width: 100%; background: rgba(3, 10, 23, 0.78); border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1030,6 +1060,7 @@ input[type="checkbox"] {
 .detail-popup-header h3 {
     font-family: 'Gowun Batang', 'Noto Serif KR', serif;
     font-size: 1.35rem; font-weight: 700; line-height: 1.45; color: #f1f5f9; margin: 0; word-break: keep-all; letter-spacing: -0.01em;
+    min-width: 0; flex: 1;
 }
 .detail-share-btn {
     padding: 5px 11px; border-radius: 10px; font-size: 0.75rem; flex-shrink: 0;
@@ -1400,7 +1431,7 @@ body.admin-logged-in #detail-text {
 
 footer {
     position: relative; z-index: 10; text-align: center; margin-top: 60px;
-    padding: 35px 0 95px 0; color: #94a3b8; font-size: 0.85rem; letter-spacing: 1.5px;
+    padding: 35px 0 calc(95px + env(safe-area-inset-bottom, 0px)) 0; color: #94a3b8; font-size: 0.85rem; letter-spacing: 1.5px;
 }
 footer::before {
     content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
@@ -1411,8 +1442,8 @@ footer::after {
     content: '✦'; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
     color: rgba(144, 224, 239, 0.7); font-size: 0.7rem;
 }
-footer h4 { margin-bottom: 10px; }
 footer p { margin-bottom: 8px; }
+footer .footer-brand-title { font-weight: 700; font-size: 0.92rem; color: #cbd5e1; margin-bottom: 10px; }
 .footer-business-contact { font-size: 11px; color: rgba(255, 255, 255, 0.45); margin-top: 8px; }
 .footer-business-contact a { color: rgba(255, 255, 255, 0.6); text-decoration: none; border-bottom: 1px dashed rgba(255, 255, 255, 0.3); }
 .footer-business-contact a:hover { color: #90e0ef; border-bottom-color: #90e0ef; }
@@ -1427,7 +1458,7 @@ footer p { margin-bottom: 8px; }
 
 /* 날씨 오버레이 및 상단 위젯 (클릭 시 환경 설정 오픈 + 스크롤 방향 감지 인터랙션 + 빈 박스 방지 포함) */
 #theme-widget, #weather-widget {
-    position: fixed; top: 22px; z-index: 800; padding: 7px 15px;
+    position: fixed; top: calc(22px + env(safe-area-inset-top, 0px)); z-index: 800; padding: 7px 15px;
     background: rgba(3, 10, 23, 0.65); border: 1px solid rgba(144, 224, 239, 0.25);
     color: #e2e8f0; border-radius: 20px; font-size: 0.82rem; font-weight: 600;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -1445,7 +1476,7 @@ footer p { margin-bottom: 8px; }
 #weather-widget:empty::before { content: "☁️ 날씨 확인 중..."; opacity: 0.65; }
 #theme-widget.header-hidden, #weather-widget.header-hidden {
     opacity: 0 !important;
-    top: 6px !important;
+    top: calc(6px + env(safe-area-inset-top, 0px)) !important;
     transform: none !important;
     pointer-events: none !important;
 }
@@ -1453,7 +1484,7 @@ footer p { margin-bottom: 8px; }
 #weather-widget { right: 22px; }
 
 @media (max-width: 768px) {
-    #app { padding: 56px 14px 30px 14px; width: 100%; max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
+    #app { padding: calc(56px + env(safe-area-inset-top, 0px)) 14px calc(30px + env(safe-area-inset-bottom, 0px)) 14px; width: 100%; max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
     header .main-title { font-size: 2.05rem; letter-spacing: 4px; text-indent: 4px; word-break: keep-all; }
     header .subtitle { font-size: 0.86rem; letter-spacing: 1px; text-indent: 1px; word-break: keep-all; }
     .centered-title { font-size: 1.55rem; letter-spacing: 3px; text-indent: 3px; }
@@ -1466,7 +1497,7 @@ footer p { margin-bottom: 8px; }
     }
     #theme-widget, #weather-widget {
         position: absolute !important;
-        top: 14px !important;
+        top: calc(14px + env(safe-area-inset-top, 0px)) !important;
         padding: 5px 11px !important;
         font-size: 0.72rem !important;
     }
@@ -1505,6 +1536,8 @@ footer p { margin-bottom: 8px; }
         margin-bottom: 14px !important;
     }
     .modal-content { padding: 22px 18px; }
+    .detail-header-top { flex-wrap: wrap; gap: 8px; }
+    .detail-header-actions { margin-left: auto; }
     #detail-text {
         max-height: 58vh;
         padding: 8px 10px 12px 10px;
@@ -1517,6 +1550,10 @@ footer p { margin-bottom: 8px; }
     #detail-text.reader-font-sm { font-size: 0.9rem; line-height: 1.76; letter-spacing: -0.01em; }
     #detail-text.reader-font-md { font-size: 0.98rem; line-height: 1.82; letter-spacing: -0.01em; }
     #detail-text.reader-font-lg { font-size: 1.08rem; line-height: 1.9; letter-spacing: -0.01em; }
+    .update-toast {
+        top: calc(54px + env(safe-area-inset-top, 0px));
+        bottom: auto;
+    }
 }
 
 .weather-overlay { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1.5s; }
@@ -1602,7 +1639,7 @@ footer p { margin-bottom: 8px; }
 }
 
 .update-toast {
-    display: none; position: fixed; bottom: 95px; left: 0; right: 0; margin: 0 auto; transform: none !important;
+    display: none; position: fixed; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; margin: 0 auto; transform: none !important;
     z-index: 999998; background: rgba(8, 22, 46, 0.96); border: 1px solid rgba(0, 180, 216, 0.4);
     border-radius: 16px; padding: 16px 22px; text-align: center; box-shadow: 0 12px 35px rgba(0,0,0,0.75);
     flex-direction: column; align-items: center; gap: 12px; width: 90%; max-width: 360px; word-break: keep-all;
@@ -1614,7 +1651,7 @@ footer p { margin-bottom: 8px; }
 .water-ripple {
     position: fixed; width: 16px; height: 16px; border: 1.5px solid rgba(144, 224, 239, 0.7);
     border-radius: 50%; transform: translate(-50%, -50%) scale(1); pointer-events: none;
-    z-index: 999999; animation: ripple-animation 0.8s ease-out forwards;
+    z-index: 999990; animation: ripple-animation 0.8s ease-out forwards;
 }
 @keyframes ripple-animation {
     0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
@@ -1634,7 +1671,16 @@ body.no-scroll {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .yoonseul-sunlight, .wave-ripple, .weather-overlay::before, .weather-overlay::after, .skeleton-line {
+    .yoonseul-sunlight,
+    .wave-ripple,
+    .weather-overlay::before,
+    .weather-overlay::after,
+    .skeleton-line,
+    .mini-audio-player.playing .vinyl-disc,
+    .backup-spin-ring,
+    .sun-glow,
+    .wave-loading,
+    .water-ripple {
         animation: none !important;
     }
     html, body, #detail-text {

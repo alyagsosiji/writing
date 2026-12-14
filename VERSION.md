@@ -2,6 +2,24 @@
 
 * 패치 기록은 26.06.18 부터 기록되고 이전 패치 버전을 6으로 상정합니다.
 ---
+## 6.12c
+* 전용 링크 임베드 미리보기 카드 제작, SEO·PWA 정비, 전방위 버그 교정 및 모바일·접근성 고도화.
+  - **전용 링크 임베드 미리보기(1200×630 OG 카드) 및 SEO·PWA 매니페스트 정비**:
+    - 밤바다 노을·수면·서재 엠블럼 기반의 고해상도 소셜 미리보기 카드(`icons/og-image.jpg`, 1200×630) 및 Android 안전영역 대응 마스커블 아이콘(`icons/icon-maskable-512.png`, 512×512) 제작
+    - `og:site_name`·`og:locale`·`og:image:width/height`·트위터 카드·`WebSite` JSON-LD 구조화 데이터·`referrer` 정책 보강 및 `robots.txt`·`sitemap.xml` 신규 추가
+    - `manifest.json` 내 `id`·`scope`·`lang` 명시 및 `any` / `maskable` 아이콘 목적 분리
+  - **실시간 동기화, 알림, 오디오 및 상태 무결성 버그 교정**:
+    - 중복 `#author-filter` `<select>` 제거에 맞춘 작성자 필터 상태 직접 동기화, 잘못된 `#post=%ZZ` 해시 방어(`safeDecodeURIComponent`) 및 미존재 글 자동 정리
+    - 열람 중 원격 수정/삭제된 글 실시간 상세 뷰어 동기화(`syncOpenDetailModalIfNeeded`), 탭 제목 동적 반영 및 폰트 크기 변경 시 읽기 진행률 재계산
+    - 글 수정 중 이탈 경고(`beforeunload` `isEditDirty`), 수동 백업 연타 잠금·타임스탬프 검증·기간 드롭다운 초기화 및 Firebase Auth 미로드 방어
+    - 방문자 새 글 알림 수신 허용 및 FCM 포그라운드 `onMessage` 수신기(`bindForegroundFcmListener`) 바인딩
+    - ASMR/BGM 연타 시 `play()` 경합 및 `AbortError` 팝업 차단, 메타데이터 로드 전 시크바 비활성화, 위치·기상 조회 타임아웃 및 환경 설정 즉시 갱신 적용
+  - **모바일 Safe Area·접근성·보안 및 서비스 워커 고도화**:
+    - 노치/홈 인디케이터 대응 `env(safe-area-inset-top/bottom)` 적용, 모바일 업데이트 토스트 상단 배치 및 상세 뷰어 헤더 줄바꿈 교정
+    - 제목 계층(`h1`→`h2`/`p`) 정규화, `<noscript>` 안내 배너, 모달 `Tab`/`Shift+Tab` 포커스 트랩 및 닫힘 후 포커스 복원 구현
+    - 모달 오픈 중 수면 파문 억제·동시 개수 상한 제한, 관리자 인쇄 스타일 정리 및 `dev-server.mjs` 경로 탐색·숨김 파일·HTTP `Range` 416 보안 강화
+    - 서비스 워커 캐시 버전 `writing-final-v6.12c` 갱신 및 외부 폰트·아이콘 CDN 오프라인 캐싱 보강
+---
 ## 6.12b
 * 보안·원자적 클라우드 백업·최적화 아이콘·모달 안정성 및 방문자 알림 UX 통합 고도화.
   - **인증·2차 PIN·비공개 데이터 구독 보안 강화**:

@@ -6,18 +6,27 @@
     <meta name="google" content="notranslate">
     <title>수평선 너머의 서재</title>
     
-    <meta name="description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시, 하은이라는 기록자가 글을 서재라는 바다에 기록하는 문학적 아카이브 공간입니다.">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시와 하은의 문학적 기록을 읽고, 파도 소리와 함께 편지를 띄우는 프라이빗 아카이브.">
 
     <link rel="canonical" href="https://marizon.live/">
-    <meta property="og:title" content="수평선 너머의 서재">
-    <meta property="og:description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시, 하은이라는 기록자가 글을 서재라는 바다에 기록하는 문학적 아카이브 공간입니다.">
+    <meta property="og:site_name" content="마리존 (Marizon)">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:title" content="수평선 너머의 서재 — 마리존">
+    <meta property="og:description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시와 하은의 문학적 기록을 읽고, 파도 소리와 함께 편지를 띄우는 프라이빗 아카이브.">
     <meta property="og:url" content="https://marizon.live/">
-    <meta property="og:image" content="https://marizon.live/icons/og-image.jpg">
+    <meta property="og:image" content="https://marizon.live/icons/og-image.jpg?v=6.12c">
+    <meta property="og:image:secure_url" content="https://marizon.live/icons/og-image.jpg?v=6.12c">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="수평선 너머의 서재 — 노을지는 밤바다 위 마리존 아카이브 미리보기 카드">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="수평선 너머의 서재">
-    <meta name="twitter:description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시, 하은이라는 기록자가 글을 서재라는 바다에 기록하는 문학적 아카이브 공간입니다.">
-    <meta name="twitter:image" content="https://marizon.live/icons/og-image.jpg">
+    <meta name="twitter:title" content="수평선 너머의 서재 — 마리존">
+    <meta name="twitter:description" content="노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시와 하은의 문학적 기록을 읽고, 파도 소리와 함께 편지를 띄우는 프라이빗 아카이브.">
+    <meta name="twitter:image" content="https://marizon.live/icons/og-image.jpg?v=6.12c">
+    <meta name="twitter:image:alt" content="수평선 너머의 서재 — 노을지는 밤바다 위 마리존 아카이브 미리보기 카드">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
     
     <link rel="manifest" href="manifest.json">
@@ -32,25 +41,43 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://star-bock-default-rtdb.firebaseio.com">
     <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="style.css">
-    
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "수평선 너머의 서재",
+      "alternateName": "마리존 (Marizon)",
+      "url": "https://marizon.live/",
+      "inLanguage": "ko",
+      "description": "노을지는 수평선 너머의 바다, 그 곳에 있는 서재. 아시와 하은의 문학적 기록을 읽고, 파도 소리와 함께 편지를 띄우는 프라이빗 아카이브.",
+      "image": "https://marizon.live/icons/og-image.jpg?v=6.12c"
+    }
+    </script>
     <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app-check.js"></script>
+    <noscript><style>#loading-screen { display: none !important; }</style></noscript>
 </head>
 <body>
 
-    <div id="loading-screen">
+    <div id="loading-screen" role="status" aria-live="polite">
         <div class="loader">
             <div class="sun-glow"></div>
             <div class="wave-loading"></div>
             <p>수평선 너머 바다를 불러오는 중...</p>
         </div>
     </div>
+    <noscript>
+        <div class="noscript-banner">수평선 너머의 서재를 이용하려면 브라우저 설정에서 JavaScript를 허용해 주세요.</div>
+    </noscript>
 
     <div class="ocean-background">
         <div class="ocean-deep-water"></div>
@@ -102,7 +129,7 @@
         <main>
             <section id="write-section" style="display: none;">
                 <div class="editor-header-row">
-                    <h3 id="write-title">새로운 기록 남기기</h3>
+                    <h2 id="write-title">새로운 기록 남기기</h2>
                     <div class="draft-status-wrap">
                         <span id="post-draft-status" class="draft-status-badge"></span>
                         <button type="button" id="clear-post-draft-btn" class="draft-clear-btn" onclick="window.clearDraftManual('post')" style="display:none;">초안 비우기</button>
@@ -121,7 +148,7 @@
 
             <section id="letter-section">
                 <div class="editor-header-row">
-                    <h3>바다에 편지 띄우기</h3>
+                    <h2>바다에 편지 띄우기</h2>
                     <div class="draft-status-wrap">
                         <span id="letter-draft-status" class="draft-status-badge"></span>
                         <button type="button" id="clear-letter-draft-btn" class="draft-clear-btn" onclick="window.clearDraftManual('letter')" style="display:none;">초안 비우기</button>
@@ -169,11 +196,6 @@
                     </div>
                     
                     <div id="author-filter-container" class="author-filter-container" style="display: none;">
-                        <select id="author-filter" aria-label="기록자 필터" onchange="window.handleSearch(true)" style="display: none !important;">
-                            <option value="all">전체 기록자 보기</option>
-                            <option value="아시">아시 님</option>
-                            <option value="하은">하은 님</option>
-                        </select>
                         <div class="custom-dropdown" id="author-filter-dropdown">
                             <button type="button" class="custom-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="기록자 필터 선택" onclick="window.toggleCustomDropdown('author-filter-dropdown', event)">
                                 <span class="custom-dropdown-arrow" aria-hidden="true">
@@ -202,7 +224,7 @@
         </main>
 
         <footer>
-            <h4>마리존 - 수평선 너머의 바다, 그 곳에 있는 서재</h4>
+            <p class="footer-brand-title">마리존 - 수평선 너머의 바다, 그 곳에 있는 서재</p>
             <p>&copy; 2026. KUSE. BGM - Ethereal Horizon</p>
             <p>&copy; 2026. atritime. &amp; haeun. writing.</p>
             <p>&copy; 2026. atritime. site code, design.</p>
